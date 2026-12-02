@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Toaster } from "@/components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFileDrag } from "@/hooks/useFileDrag";
 import { useSyncTheme } from "@/hooks/useSyncTheme";
 import { getMessages } from "@/i18n";
 import { AboutWindow } from "@/pages/AboutWindow";
@@ -45,6 +46,7 @@ export function App() {
 
 function MainAppShell() {
   const store = useAppStore();
+  const isDraggingFiles = useFileDrag();
   const { state, activeTab, loading, launching, installingSmapi, smapiProgress, pendingConflicts, error } =
     store;
 
@@ -78,7 +80,13 @@ function MainAppShell() {
         }
       } else if (event.type === "files_dropped") {
         const paths = Array.isArray(event.payload.paths)
-          ? event.payload.paths.filter((p): p is string => typeof p === "string")
+          ? [
+              ...new Set(
+                event.payload.paths.filter(
+                  (p): p is string => typeof p === "string" && p.trim().length > 0,
+                ),
+              ),
+            ]
           : [];
         if (paths.length > 0) {
           useAppStore.getState().setActiveTab("mods");
@@ -86,7 +94,14 @@ function MainAppShell() {
             .getState()
             .importPaths(paths, false)
             .then((res) => {
-              if (!res) return;
+              if (!res) {
+                const current = useAppStore.getState();
+                toast.error(
+                  current.error?.message ??
+                    getMessages(current.state?.settings.language ?? "en").modImportFailed,
+                );
+                return;
+              }
               if (res.imported.length > 0) {
                 toast.success(`Imported ${res.imported.length} mod(s)`);
               }
@@ -259,10 +274,12 @@ function MainAppShell() {
                 state={state}
                 activeProfile={activeProfile}
                 pendingConflicts={pendingConflicts}
+                isDraggingFiles={isDraggingFiles}
                 t={t}
                 onSelectProfile={(id) => void store.selectProfile(id)}
                 onCreateProfile={(name) => store.createProfile(name)}
                 onRenameProfile={(id, name) => store.renameProfile(id, name)}
+                onReorderProfiles={(ids) => store.reorderProfiles(ids)}
                 onDuplicateProfile={(id) => store.duplicateProfile(id)}
                 onDeleteProfile={(id) => store.deleteProfile(id)}
                 onToggleMod={(pid, mid, enabled) => void store.toggleMod(pid, mid, enabled)}

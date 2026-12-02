@@ -47,6 +47,8 @@
   - `client.ts` exposes typed async functions (e.g., `getAppStatus()`) to Zustand stores and components.
 - **Tauri + Rust migration path:** When migrating after v1 stabilizes, replace `backend/` with `src-tauri/` implementing the exact same command names, event names, and JSON file schemas, and swap `frontend/src/api/transport.ts` from `window.pywebview.api` to `@tauri-apps/api/core` `invoke()` + `@tauri-apps/api/event` `listen()`. React components, stores, and existing user data files stay untouched.
 - **UI library contract:** `shadcn/ui` (`base-nova`, backed by `@base-ui/react` + `lucide-react`) under `frontend/src/components/ui/`, paired with `sonner`, `zustand`, and `react-virtuoso` for virtualized mod lists.
+- **Native mod drops:** `main.py` binds pywebview's document drop event to emit `files_dropped` with native full paths; the app imports those paths through the existing API/store flow. `useFileDrag` only prevents browser navigation and tracks visual drag feedback, letting drops bubble to the native listener. React never derives paths from `File.name` or starts a second import from the DOM drop event.
+- **Development reloads:** Vite hot-reloads frontend changes only. After changing Python code or adding bridge commands, stop and restart `make dev` to load the new backend; refreshing the webview is not enough. Profile reordering reports a missing command with an explicit restart instruction, and other save failures include the backend error.
 
 ## Data Layout (macOS)
 
@@ -61,6 +63,7 @@ Starpatch/
 ```
 
 - All JSON files carry `schema_version: 1` and are written atomically (write to sibling temp file + `os.replace`) so partial writes never corrupt state and Rust `serde` can read the exact files later.
+- `profiles.json` stores `profile_order` as IDs including Vanilla, while only user profile records are persisted. Legacy files without that field retain their existing order with Vanilla first. `reorder_profiles(profile_ids)` accepts an exact permutation of current IDs and preserves selection and profile contents. `ProfileStrip` uses dnd-kit pointer/keyboard sorting on separate shadcn drag handles, so reordering never triggers profile selection or file import.
 
 ## macOS Stardew Valley & SMAPI Mechanics
 

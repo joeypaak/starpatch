@@ -113,6 +113,86 @@ def test_settings_store_persists_theme_language_and_menu_bar(tmp_path: Path) -> 
     assert store.load() == saved
 
 
+def test_profile_order_persists_including_vanilla_without_changing_selection(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "profiles.json"
+    store = ProfilesStore(path)
+    _, created = store.create("Co-op Farm", ["ContentPatcher"])
+    before = store.load()
+    ids = [created.id, DEFAULT_MODDED_PROFILE_ID, VANILLA_PROFILE_ID]
+
+    reordered = store.reorder(ids)
+
+    assert [p.id for p in reordered.profiles] == ids
+    assert reordered.active_profile_id == before.active_profile_id
+    assert {p.id: p for p in reordered.profiles} == {p.id: p for p in before.profiles}
+    assert ProfilesStore(path).load() == reordered
+    persisted = json.loads(path.read_text())
+    assert persisted["profile_order"] == ids
+    assert all(p["id"] != VANILLA_PROFILE_ID for p in persisted["profiles"])
+
+    store.select(VANILLA_PROFILE_ID)
+    store.rename(created.id, "Renamed Farm")
+    store.set_mod_enabled(created.id, "SpaceCore", True)
+    assert [p.id for p in store.load().profiles] == ids
+    _, duplicate = store.duplicate(created.id)
+    assert [p.id for p in store.load().profiles] == [*ids, duplicate.id]
+    store.select(created.id)
+    store.delete(created.id)
+    assert [p.id for p in store.load().profiles] == [*ids[1:], duplicate.id]
+    assert store.load().active_profile_id == DEFAULT_MODDED_PROFILE_ID
+    with pytest.raises(ValueError):
+        store.rename(VANILLA_PROFILE_ID, "Still protected")
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        [],
+        [VANILLA_PROFILE_ID],
+        [VANILLA_PROFILE_ID, VANILLA_PROFILE_ID],
+        [VANILLA_PROFILE_ID, "unknown"],
+        [VANILLA_PROFILE_ID, DEFAULT_MODDED_PROFILE_ID, "unknown"],
+    ],
+)
+def test_profile_reorder_rejects_invalid_orders_without_writing(
+    tmp_path: Path, ids: list[str]
+) -> None:
+    store = ProfilesStore(tmp_path / "profiles.json")
+    initial = store.save(store.load())
+    contents = store.path.read_bytes()
+
+    with pytest.raises(ValueError, match="exactly once"):
+        store.reorder(ids)
+
+    assert store.path.read_bytes() == contents
+    assert store.load() == initial
+
+
+def test_profile_order_loads_legacy_files_and_upgrades_on_save(tmp_path: Path) -> None:
+    path = tmp_path / "profiles.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "active_profile_id": "farm",
+                "profiles": [
+                    {"id": "modded", "name": "Modded", "enabled_mod_ids": []},
+                    {"id": "farm", "name": "Farm", "enabled_mod_ids": ["ContentPatcher"]},
+                ],
+            }
+        )
+    )
+    store = ProfilesStore(path)
+    assert [p.id for p in store.load().profiles] == ["vanilla", "modded", "farm"]
+
+    store.reorder(["farm", "vanilla", "modded"])
+
+    assert [p.id for p in ProfilesStore(path).load().profiles] == ["farm", "vanilla", "modded"]
+    assert store.load().active_profile_id == "farm"
+
+
 def test_missing_dependencies_and_staging_symlinks(tmp_path: Path) -> None:
     library = tmp_path / "library"
     _write_manifest(

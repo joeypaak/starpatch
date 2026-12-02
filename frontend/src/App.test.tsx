@@ -1,8 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { VirtuosoMockContext } from "react-virtuoso";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "@/api/client";
 import { App } from "@/App";
+import { getMessages } from "@/i18n";
 import { useAppStore } from "@/store/appStore";
 
 function makeState(overrides?: Partial<AppState>): AppState {
@@ -67,6 +69,7 @@ function makeState(overrides?: Partial<AppState>): AppState {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
   delete window.pywebview;
   document.documentElement.classList.remove("dark");
@@ -125,7 +128,13 @@ describe("App", () => {
     });
 
     // Main page: big play button + profile switcher + full-height bottom tab bar
-    expect(await screen.findByRole("button", { name: /launch stardew valley/i })).toBeInTheDocument();
+    const mainPlayButton = await screen.findByRole("button", { name: /launch stardew valley/i });
+    expect(mainPlayButton).toBeEnabled();
+    expect(mainPlayButton).toHaveClass("size-48", "rounded-full", "border-border", "bg-muted/40");
+    expect(mainPlayButton.textContent).toBe("");
+    expect(mainPlayButton.querySelector("svg")).toHaveClass("size-10");
+    expect(mainPlayButton.querySelector("svg")).not.toHaveClass("ml-1");
+    expect(mainPlayButton.parentElement).toHaveClass("items-center", "justify-center");
     expect(screen.getByLabelText("Top profile picker")).toBeInTheDocument();
     expect(screen.getByLabelText("Main profile switcher")).toBeInTheDocument();
     const navTabList = screen.getByRole("tablist");
@@ -141,7 +150,7 @@ describe("App", () => {
     expect(navIndicator).toHaveStyle({ transform: "translateX(100%)" });
 
     // First click on an unselected profile selects it without opening the actions menu
-    fireEvent.click(screen.getByRole("button", { name: /vanilla/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^vanilla\b/i }));
     await waitFor(() => {
       expect(selectProfileMock).toHaveBeenCalledWith("vanilla");
     });
@@ -209,6 +218,352 @@ describe("App", () => {
     await waitFor(() => {
       expect(openAboutMock).toHaveBeenCalled();
     });
+  });
+
+  it.each(["en", "ko"] as const)(
+    "shows three localized running-text rings after launching and clears them on game exit (%s)",
+    async (language) => {
+      const baseState = makeState({
+        settings: { ...makeState().settings, language },
+      });
+      const runningState = makeState({
+        ...baseState,
+        game_state: { running: true, profile_id: "modded", pid: 123 },
+      });
+      const launchMock = vi.fn().mockResolvedValue({ ok: true, data: runningState });
+      const t = getMessages(language);
+      window.pywebview = {
+        api: {
+          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+          launch_profile: launchMock,
+        },
+      };
+
+      const { container } = render(<App />);
+      const playButton = await screen.findByRole("button", { name: t.launchGame });
+      expect(playButton).toHaveClass("size-48");
+      expect(playButton.textContent).toBe("");
+      expect(container.querySelector('[data-slot="running-text"]')).not.toBeInTheDocument();
+      fireEvent.click(playButton);
+
+      await waitFor(() => expect(playButton).toHaveAccessibleName(t.running));
+      expect(playButton).toBeDisabled();
+      expect(playButton).toHaveClass("size-16", "rounded-full", "border-border", "bg-muted/40");
+      expect(playButton).toHaveClass("disabled:opacity-50");
+      expect(playButton).not.toHaveClass("size-48");
+      expect(playButton.textContent).toBe("");
+      expect(playButton.querySelector("svg")).toHaveClass("size-5");
+      const runningText = container.querySelector('[data-slot="running-text"]');
+      expect(runningText).toHaveAttribute("aria-hidden", "true");
+      expect(runningText?.children).toHaveLength(3);
+      expect(playButton.parentElement).toHaveClass("size-48", "items-center", "justify-center");
+      expect(playButton.parentElement).toContainElement(runningText as HTMLElement);
+      expect(playButton).not.toContainElement(runningText as HTMLElement);
+      for (const repeats of [2, 4, 6]) {
+        expect(
+          within(runningText as HTMLElement).getByText(`${t.running} • `.repeat(repeats).trim()),
+        ).toBeInTheDocument();
+      }
+      expect(screen.getByLabelText("Main profile switcher")).toBeEnabled();
+      fireEvent.click(playButton);
+      expect(launchMock).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent("starpatch:event", {
+            detail: { type: "game_exited", payload: { exit_code: 0 } },
+          }),
+        );
+      });
+      await waitFor(() => expect(playButton).toBeEnabled());
+      expect(playButton).toHaveAccessibleName(t.launchGame);
+      expect(playButton).toHaveClass("size-48");
+      expect(playButton.querySelector("svg")).toHaveClass("size-10");
+      expect(container.querySelector('[data-slot="running-text"]')).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["launching", "game missing", "SMAPI missing"])(
+    "does not show running-text rings when disabled because of %s",
+    async (reason) => {
+      const baseState = makeState();
+      const disabledState = makeState({
+        status: {
+          ...baseState.status,
+          game_found: reason !== "game missing",
+          smapi_installed: reason !== "SMAPI missing",
+        },
+      });
+      useAppStore.setState({ launching: reason === "launching" });
+      const launchMock = vi.fn();
+      window.pywebview = {
+        api: {
+          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: disabledState }),
+          launch_profile: launchMock,
+        },
+      };
+
+      const { container } = render(<App />);
+      const playButton = await screen.findByRole("button", { name: /launch stardew valley/i });
+      expect(playButton).toBeDisabled();
+      expect(playButton).toHaveClass("size-48", "rounded-full", "disabled:opacity-50");
+      expect(container.querySelector('[data-slot="running-text"]')).not.toBeInTheDocument();
+      fireEvent.click(playButton);
+      expect(launchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    "imports dropped archives and folders once and refreshes the Mods library (empty: %s)",
+    async (empty) => {
+      const sampleMod = makeState().mods[0];
+      const baseState = makeState({ mods: empty ? [] : [sampleMod] });
+      const newMod = {
+        ...sampleMod,
+        id: "SeasonalBuildings",
+        name: "Seasonal Buildings",
+        folder_name: "SeasonalBuildings",
+        unique_ids: ["Test.SeasonalBuildings"],
+      };
+      const importMock = vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          result: { imported: [newMod], replaced: [], conflicts: [], errors: [] },
+          state: makeState({ mods: [...baseState.mods, newMod] }),
+        },
+      });
+      window.pywebview = {
+        api: {
+          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+          import_mod_paths: importMock,
+        },
+      };
+
+      render(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 68 }}>
+          <App />
+        </VirtuosoMockContext.Provider>,
+      );
+      await screen.findByRole("button", { name: /launch stardew valley/i });
+      fireEvent.click(screen.getByRole("tab", { name: /^mods$/i }));
+      const dropArea = screen.getByRole("region", { name: "Mod import drop area" });
+      const dataTransfer = {
+        types: ["Files"],
+        files: [new File(["mod"], "Seasonal Buildings.zip")],
+        dropEffect: "none",
+      };
+      fireEvent.dragEnter(dropArea, { dataTransfer });
+      expect(screen.getByText("Drop to import mods")).toBeInTheDocument();
+      expect(fireEvent.dragOver(dropArea, { dataTransfer })).toBe(false);
+      expect(dataTransfer.dropEffect).toBe("copy");
+      fireEvent.drop(dropArea, { dataTransfer });
+      expect(screen.queryByText("Drop to import mods")).not.toBeInTheDocument();
+      // A browser File has no usable full path. Only the native event starts import.
+      expect(importMock).not.toHaveBeenCalled();
+
+      const paths = ["/Downloads/Seasonal Buildings.zip", "/Downloads/[CP] Seasonal Fences"];
+      act(() => {
+        window.dispatchEvent(new CustomEvent("starpatch:event", {
+          detail: { type: "files_dropped", payload: { paths: [...paths, paths[0], "", null] } },
+        }));
+      });
+      await waitFor(() => expect(importMock).toHaveBeenCalledWith(paths, false));
+      expect(importMock).toHaveBeenCalledOnce();
+      expect(await within(dropArea).findByRole("button", {
+        name: /seasonal buildings/i,
+      })).toBeInTheDocument();
+    },
+  );
+
+  it("saves profile order through the bridge and shares it across the strip and pickers", async () => {
+    let savedState = makeState();
+    const getStateMock = vi.fn().mockImplementation(async () => ({
+      ok: true,
+      data: savedState,
+    }));
+    const reorderMock = vi.fn().mockImplementation(async (ids: string[]) => {
+      savedState = {
+        ...savedState,
+        profiles: ids.map((id) => savedState.profiles.find((profile) => profile.id === id)!),
+      };
+      return { ok: true, data: savedState };
+    });
+    window.pywebview = {
+      api: {
+        get_app_state: getStateMock,
+        reorder_profiles: reorderMock,
+      },
+    };
+    const { unmount } = render(<App />);
+    await screen.findByRole("button", { name: /launch stardew valley/i });
+    fireEvent.click(screen.getByRole("tab", { name: /^mods$/i }));
+
+    await act(async () => {
+      expect(await useAppStore.getState().reorderProfiles(["modded", "vanilla"]))
+        .toEqual({ ok: true });
+    });
+
+    expect(reorderMock).toHaveBeenCalledWith(["modded", "vanilla"]);
+    const list = screen.getByRole("list", { name: "Profile order" });
+    expect(within(list).getAllByRole("listitem").map((item) => item.dataset.profileId))
+      .toEqual(["modded", "vanilla"]);
+    expect(useAppStore.getState().state?.active_profile_id).toBe("modded");
+    fireEvent.click(screen.getByLabelText("Top profile picker"));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.querySelector("span[title]")?.textContent))
+      .toEqual(["Modded", "Vanilla"]);
+
+    unmount();
+    render(<App />);
+    await waitFor(() => expect(getStateMock).toHaveBeenCalledTimes(2));
+    const reloaded = screen.getByRole("list", { name: "Profile order" });
+    expect(within(reloaded).getAllByRole("listitem").map((item) => item.dataset.profileId))
+      .toEqual(["modded", "vanilla"]);
+  });
+
+  it("preserves missing-command diagnostics from an older desktop backend", async () => {
+    const baseState = makeState();
+    window.pywebview = {
+      api: {
+        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+      },
+    };
+    render(<App />);
+    await screen.findByRole("button", { name: /launch stardew valley/i });
+
+    await act(async () => {
+      expect(await useAppStore.getState().reorderProfiles(["modded", "vanilla"])).toEqual({
+        ok: false,
+        code: "UNKNOWN_COMMAND",
+        error: "Backend command not found: reorder_profiles",
+      });
+    });
+
+    expect(useAppStore.getState().state?.profiles).toEqual(baseState.profiles);
+    expect(useAppStore.getState().state?.active_profile_id).toBe(baseState.active_profile_id);
+  });
+
+  it("opens Mods for native drops and preserves the replacement confirmation flow", async () => {
+    const baseState = makeState();
+    const path = "/Downloads/Content Patcher.zip";
+    const updatedMod = { ...baseState.mods[0], version: "3.0.0" };
+    const importMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          result: {
+            imported: [],
+            replaced: [],
+            errors: [],
+            conflicts: [{
+              source_path: path,
+              incoming_name: "Content Patcher",
+              existing_mod_id: "ContentPatcher",
+              existing_name: "Content Patcher",
+              conflicting_unique_ids: ["Pathoschild.ContentPatcher"],
+            }],
+          },
+          state: baseState,
+        },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          result: { imported: [], replaced: [updatedMod], conflicts: [], errors: [] },
+          state: makeState({ mods: [updatedMod] }),
+        },
+      });
+    window.pywebview = {
+      api: {
+        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+        import_mod_paths: importMock,
+      },
+    };
+    render(
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 68 }}>
+        <App />
+      </VirtuosoMockContext.Provider>,
+    );
+    await screen.findByRole("button", { name: /launch stardew valley/i });
+    act(() => {
+      window.dispatchEvent(new CustomEvent("starpatch:event", {
+        detail: { type: "files_dropped", payload: { paths: [path] } },
+      }));
+    });
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Mod already in library");
+    expect(useAppStore.getState().activeTab).toBe("mods");
+    expect(importMock).toHaveBeenCalledWith([path], false);
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(importMock).toHaveBeenCalledWith([path], true));
+    expect(await screen.findByText("v3.0.0")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^mods$/i })).toHaveAttribute("aria-selected", "true");
+    expect(useAppStore.getState().pendingConflicts).toEqual([]);
+    expect(useAppStore.getState().state?.profiles[1].enabled_mod_ids).toContain("ContentPatcher");
+  });
+
+  it("surfaces command and per-file import errors without retaining stale bridge errors", async () => {
+    const baseState = makeState();
+    const toastError = vi.spyOn(toast, "error");
+    const importMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: "IMPORT_FAILED", message: "Could not read the dropped archive" },
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          result: {
+            imported: [],
+            replaced: [],
+            conflicts: [],
+            errors: ["No manifest.json found in the dropped folder"],
+          },
+          state: baseState,
+        },
+      });
+    window.pywebview = {
+      api: {
+        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+        import_mod_paths: importMock,
+      },
+    };
+    render(<App />);
+    await screen.findByRole("button", { name: /launch stardew valley/i });
+    const drop = () => act(() => {
+      window.dispatchEvent(new CustomEvent("starpatch:event", {
+        detail: { type: "files_dropped", payload: { paths: ["/Downloads/mod.zip"] } },
+      }));
+    });
+    drop();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(
+      "Could not read the dropped archive",
+    ));
+    drop();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(
+      "No manifest.json found in the dropped folder",
+    ));
+    expect(useAppStore.getState().error).toBeNull();
+    expect(importMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores native drop events with no usable paths", async () => {
+    const importMock = vi.fn();
+    window.pywebview = {
+      api: {
+        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
+        import_mod_paths: importMock,
+      },
+    };
+    render(<App />);
+    await screen.findByRole("button", { name: /launch stardew valley/i });
+    act(() => {
+      window.dispatchEvent(new CustomEvent("starpatch:event", {
+        detail: { type: "files_dropped", payload: { paths: ["", " ", 12, null] } },
+      }));
+    });
+    expect(importMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: /^play$/i })).toHaveAttribute("aria-selected", "true");
   });
 
   it("renders the dedicated About window when launched with ?window=about", async () => {

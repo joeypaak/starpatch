@@ -9,8 +9,16 @@ import type { AppState, Profile } from "@/api/client";
 import { ProfileSelect } from "@/components/ProfileSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SpinningText } from "@/components/ui/spinning-text";
 import type { Messages } from "@/i18n";
+import { cn } from "@/lib/utils";
 import type { NavTab } from "@/store/appStore";
+
+const RUNNING_TEXT_RINGS = [
+  { radius: 7, duration: 16, repeats: 2, reverse: false },
+  { radius: 10, duration: 22, repeats: 4, reverse: true },
+  { radius: 13, duration: 28, repeats: 6, reverse: false },
+] as const;
 
 export function MainPage({
   state,
@@ -47,8 +55,8 @@ export function MainPage({
       : t.noModsEnabled;
 
   return (
-    <div className="flex h-full flex-col items-center justify-center px-6 py-8">
-      <div className="flex w-full max-w-[340px] flex-col items-center gap-6 text-center">
+    <div className="flex h-full flex-col items-center overflow-y-auto px-6 py-8">
+      <div className="my-auto flex w-full max-w-[340px] shrink-0 flex-col items-center gap-6 text-center">
         <div className="flex w-full min-w-0 flex-col items-center gap-3">
           <div className="flex size-14 items-center justify-center rounded-2xl border border-starlight/30 bg-starlight/12 shadow-[0_2px_10px_rgba(207,138,30,0.12)]">
             <SparklesIcon className="size-6 text-starlight" />
@@ -64,15 +72,44 @@ export function MainPage({
           </div>
         </div>
 
-        <Button
-          size="lg"
-          disabled={playDisabled}
-          onClick={onLaunch}
-          className="h-14 w-full rounded-xl text-base font-semibold shadow-sm"
-        >
-          <PlayIcon className="size-5 fill-current" />
-          {isRunning ? t.running : isVanilla ? t.playVanilla : t.launchGame}
-        </Button>
+        <div className="relative flex size-48 shrink-0 items-center justify-center">
+          <Button
+            variant="outline"
+            size="icon"
+            disabled={playDisabled}
+            aria-label={isRunning ? t.running : isVanilla ? t.playVanilla : t.launchGame}
+            onClick={onLaunch}
+            className={cn(
+              "rounded-full border-border bg-muted/40 p-0 text-foreground shadow-sm duration-500 ease-out hover:border-foreground/20 hover:bg-muted/70 motion-reduce:transition-none dark:border-border dark:bg-muted/40 dark:hover:bg-muted/70",
+              isRunning ? "size-16" : "size-48",
+            )}
+          >
+            <PlayIcon
+              aria-hidden="true"
+              className={cn(
+                "fill-current transition-[width,height] duration-500 ease-out motion-reduce:transition-none",
+                isRunning ? "size-5" : "size-10",
+              )}
+            />
+          </Button>
+          {isRunning && (
+            <div
+              data-slot="running-text"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 text-muted-foreground"
+            >
+              {RUNNING_TEXT_RINGS.map(({ repeats, ...ring }) => (
+                <SpinningText
+                  key={ring.radius}
+                  {...ring}
+                  className="absolute top-1/2 left-1/2 font-mono text-[10px] leading-none"
+                >
+                  {`${t.running} • `.repeat(repeats)}
+                </SpinningText>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="w-full space-y-2 text-left">
           <p className="px-0.5 text-xs font-medium text-muted-foreground">{t.profile}</p>

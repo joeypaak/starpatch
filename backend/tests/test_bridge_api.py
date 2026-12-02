@@ -125,6 +125,25 @@ def test_get_app_status_returns_error_envelope_on_failure(tmp_path: Path) -> Non
     }
 
 
+def test_reorder_profiles_persists_order_and_returns_current_state(tmp_path: Path) -> None:
+    adapter = MacOSPlatformAdapter(home=tmp_path, applications_dir=tmp_path / "Applications")
+    bridge = ApiBridge(platform=adapter)
+    before = bridge.get_app_state()["data"]
+    order = [p["id"] for p in reversed(before["profiles"])]
+
+    reordered = bridge.reorder_profiles(order)
+
+    assert reordered["ok"] is True
+    assert [p["id"] for p in reordered["data"]["profiles"]] == order
+    assert reordered["data"]["active_profile_id"] == before["active_profile_id"]
+    restarted = ApiBridge(platform=adapter).get_app_state()
+    assert [p["id"] for p in restarted["data"]["profiles"]] == order
+    invalid = bridge.reorder_profiles([order[0], order[0]])
+    assert invalid["ok"] is False
+    assert invalid["error"]["code"] == "PROFILE_ERROR"
+    assert [p["id"] for p in bridge.get_app_state()["data"]["profiles"]] == order
+
+
 def test_event_emitter_dispatches_custom_event() -> None:
     emitter = EventEmitter()
     window = _FakeWindow()

@@ -54,3 +54,23 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 - **Consequences:**
   - Consistent macOS-friendly styling, accessibility, and keyboard navigation with owned component code under `src/components/ui/`.
   - Keeps `@base-ui/react` underneath every interactive primitive while leveraging `shadcn` CLI ergonomics (`npx shadcn@latest add`).
+
+---
+
+## 005 — Magic UI spinning text for the running-game indicator
+
+- **Date:** 2026-12-02
+- **Status:** Accepted
+- **Context:** The circular main-menu Play button needs a three-ring spinning-text indicator while the game is running.
+- **Decision:** Add Magic UI's registry `SpinningText` component through the shadcn CLI, using its `motion` dependency for the decorative animation. Interactive controls remain shadcn/Base UI.
+- **Consequences:** Adds Motion to the frontend; the component respects the user's reduced-motion preference, and decorative repeated text is hidden from assistive technology in favor of a single localized button label.
+
+---
+
+## 006 — Persistent profile order and accessible horizontal sorting
+
+- **Date:** 2026-12-02
+- **Status:** Accepted
+- **Context:** Profiles must support left/right reordering without conflicting with profile selection, action menus, or native mod file drops.
+- **Decision:** Compose dnd-kit sortable pointer/keyboard behavior with shadcn drag-handle buttons. Persist an additive `profile_order` ID list in `profiles.json`, including Vanilla, and validate exact permutations through `reorder_profiles`.
+- **Consequences:** Existing v1 files load without migration; Vanilla's position can change without persisting mutable built-in profile data. Sorting previews immediately, rolls back on save failure, and leaves active selection and mod membership unchanged.

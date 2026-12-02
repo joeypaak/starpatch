@@ -23,6 +23,19 @@ const en = {
   duplicateProfile: "Duplicate",
   deleteProfile: "Delete profile",
   profileNamePlaceholder: "e.g. Co-op Farm",
+  profileOrder: "Profile order",
+  reorderProfile: (name: string) => `Reorder ${name}`,
+  sortableProfile: "sortable profile",
+  profileReorderInstructions:
+    "Press Space to pick up a profile, use Left and Right to move it, then Space to drop or Escape to cancel.",
+  profileReorderStarted: (name: string) => `Picked up ${name}.`,
+  profileReorderPosition: (name: string, position: number, total: number) =>
+    `${name}, position ${position} of ${total}.`,
+  profileReorderCancelled: "Profile reordering cancelled.",
+  profileReorderFailed: "Could not save profile order. The previous order has been restored.",
+  profileReorderRestartRequired: "Restart Starpatch to reorder profiles",
+  profileReorderRestartHint:
+    "The desktop backend has not loaded this feature yet. Quit and relaunch Starpatch, or restart make dev.",
   cancel: "Cancel",
   create: "Create",
   save: "Save",
@@ -37,7 +50,10 @@ const en = {
   addMod: "Add mod",
   importArchive: "Import archive…",
   importFolder: "Import folder…",
-  dropModsHint: "Drop .zip, .7z, .rar, .tar.gz, or mod folders here",
+  modDropZone: "Mod import drop area",
+  dropModsTitle: "Drop to import mods",
+  dropModsHint: "Drop .zip, .7z, .rar, .tar.gz, .tgz, or mod folders here",
+  modImportFailed: "Could not import mods. Try again or use Add mod.",
   vanillaReadOnlyTitle: "Vanilla profile is read-only",
   vanillaReadOnlyDesc:
     "Launches Stardew Valley without SMAPI or mods. Switch to a modded profile to toggle mods.",
@@ -145,6 +161,19 @@ const ko: typeof en = {
   duplicateProfile: "복제",
   deleteProfile: "프로필 삭제",
   profileNamePlaceholder: "예: 멀티 농장",
+  profileOrder: "프로필 순서",
+  reorderProfile: (name: string) => `${name} 순서 변경`,
+  sortableProfile: "순서 변경 가능한 프로필",
+  profileReorderInstructions:
+    "스페이스로 프로필을 선택하고 왼쪽과 오른쪽 화살표로 이동한 뒤, 스페이스로 놓거나 Escape로 취소하세요.",
+  profileReorderStarted: (name: string) => `${name} 프로필을 선택했습니다.`,
+  profileReorderPosition: (name: string, position: number, total: number) =>
+    `${name}, 전체 ${total}개 중 ${position}번째.`,
+  profileReorderCancelled: "프로필 순서 변경을 취소했습니다.",
+  profileReorderFailed: "프로필 순서를 저장하지 못해 이전 순서로 되돌렸습니다.",
+  profileReorderRestartRequired: "프로필 순서를 변경하려면 Starpatch를 다시 시작하세요",
+  profileReorderRestartHint:
+    "데스크톱 백엔드에 아직 이 기능이 로드되지 않았습니다. Starpatch를 종료 후 다시 실행하거나 make dev를 다시 시작하세요.",
   cancel: "취소",
   create: "만들기",
   save: "저장",
@@ -159,7 +188,10 @@ const ko: typeof en = {
   addMod: "모드 추가",
   importArchive: "압축 파일 가져오기…",
   importFolder: "폴더 가져오기…",
-  dropModsHint: ".zip, .7z, .rar, .tar.gz 파일 또는 모드 폴더를 여기에 드롭하세요",
+  modDropZone: "모드 가져오기 드롭 영역",
+  dropModsTitle: "드롭하여 모드 가져오기",
+  dropModsHint: ".zip, .7z, .rar, .tar.gz, .tgz 파일 또는 모드 폴더를 여기에 드롭하세요",
+  modImportFailed: "모드를 가져오지 못했습니다. 다시 시도하거나 모드 추가를 이용하세요.",
   vanillaReadOnlyTitle: "바닐라 프로필은 읽기 전용입니다",
   vanillaReadOnlyDesc:
     "SMAPI와 모드 없이 스타듀 밸리를 실행합니다. 모드를 선택하려면 모드 프로필로 전환하세요.",

@@ -106,6 +106,8 @@ class ProfilesStore:
             ]
 
         all_profiles = [_builtin_vanilla(), *user_profiles]
+        order = {profile_id: index for index, profile_id in enumerate(data.profile_order)}
+        all_profiles.sort(key=lambda profile: order.get(profile.id, len(order)))
         valid_ids = {p.id for p in all_profiles}
         active_id = data.active_profile_id
         if active_id not in valid_ids:
@@ -115,6 +117,7 @@ class ProfilesStore:
             schema_version=SCHEMA_VERSION,
             active_profile_id=active_id,
             profiles=all_profiles,
+            profile_order=[p.id for p in all_profiles],
         )
 
     def load(self) -> ProfilesData:
@@ -125,12 +128,15 @@ class ProfilesStore:
         return self._normalize(ProfilesData.model_validate(raw))
 
     def save(self, data: ProfilesData) -> ProfilesData:
-        normalized = self._normalize(data)
+        normalized = self._normalize(
+            data.model_copy(update={"profile_order": [p.id for p in data.profiles]})
+        )
         # Only persist user profiles alongside active_profile_id; Vanilla is always synthesized.
         persisted = ProfilesData(
             schema_version=SCHEMA_VERSION,
             active_profile_id=normalized.active_profile_id,
             profiles=[p for p in normalized.profiles if not p.is_builtin],
+            profile_order=normalized.profile_order,
         )
         atomic_write_json(self._path, persisted.model_dump(mode="json"))
         return normalized
@@ -162,6 +168,15 @@ class ProfilesStore:
             }
         )
         return self.save(updated), new_profile
+
+    def reorder(self, profile_ids: list[str]) -> ProfilesData:
+        """Persist a complete ordering without changing profiles or the active selection."""
+        data = self.load()
+        profiles_by_id = {profile.id: profile for profile in data.profiles}
+        if len(profile_ids) != len(profiles_by_id) or set(profile_ids) != set(profiles_by_id):
+            raise ValueError("Profile order must include every profile exactly once.")
+        profiles = [profiles_by_id[profile_id] for profile_id in profile_ids]
+        return self.save(data.model_copy(update={"profiles": profiles}))
 
     def rename(self, profile_id: str, new_name: str) -> ProfilesData:
         if profile_id == VANILLA_PROFILE_ID:

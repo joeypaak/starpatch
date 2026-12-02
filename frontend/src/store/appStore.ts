@@ -15,6 +15,7 @@ import {
   pickGameDir,
   removeMod,
   renameProfile,
+  reorderProfiles,
   resetGameDir,
   revealPath,
   selectProfile,
@@ -51,6 +52,7 @@ interface AppStoreState {
   selectProfile: (profileId: string) => Promise<boolean>;
   createProfile: (name: string) => Promise<boolean>;
   renameProfile: (profileId: string, name: string) => Promise<boolean>;
+  reorderProfiles: (profileIds: string[]) => Promise<{ ok: boolean; code?: string; error?: string }>;
   duplicateProfile: (profileId: string) => Promise<boolean>;
   deleteProfile: (profileId: string) => Promise<boolean>;
   toggleMod: (profileId: string, modId: string, enabled: boolean) => Promise<boolean>;
@@ -145,6 +147,18 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }
   },
 
+  reorderProfiles: async (profileIds) => {
+    try {
+      const next = await reorderProfiles(profileIds);
+      set({ state: next, error: null });
+      return { ok: true };
+    } catch (err) {
+      const info = toError(err);
+      set({ error: info });
+      return { ok: false, code: info.code, error: info.message };
+    }
+  },
+
   deleteProfile: async (profileId) => {
     try {
       const next = await deleteProfile(profileId);
@@ -197,9 +211,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       set({
         state: response.state,
         pendingConflicts: replaceExisting ? [] : response.result.conflicts,
+        error: null,
       });
       return response.result;
-    } catch {
+    } catch (err) {
+      set({ error: toError(err) });
       return null;
     }
   },

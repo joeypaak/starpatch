@@ -108,6 +108,7 @@ class ProfilesData(BaseModel):
     schema_version: int = SCHEMA_VERSION
     active_profile_id: str = DEFAULT_MODDED_PROFILE_ID
     profiles: list[Profile] = Field(default_factory=list)
+    profile_order: list[str] = Field(default_factory=list)
 
 
 class MissingDependency(BaseModel):

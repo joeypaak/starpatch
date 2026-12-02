@@ -47,6 +47,10 @@ export function renameProfile(profileId: string, name: string): Promise<AppState
   return invokeCommand<AppState>("rename_profile", profileId, name);
 }
 
+export function reorderProfiles(profileIds: string[]): Promise<AppState> {
+  return invokeCommand<AppState>("reorder_profiles", profileIds);
+}
+
 export function duplicateProfile(profileId: string): Promise<AppState> {
   return invokeCommand<AppState>("duplicate_profile", profileId);
 }

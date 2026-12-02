@@ -179,6 +179,15 @@ class ApiBridge:
         except Exception as exc:
             return err_response("INTERNAL_ERROR", str(exc))
 
+    def reorder_profiles(self, profile_ids: list[str]) -> dict[str, Any]:
+        try:
+            self._profiles_store.reorder(profile_ids)
+            return ok_response(self._build_state())
+        except ValueError as exc:
+            return err_response("PROFILE_ERROR", str(exc))
+        except Exception as exc:
+            return err_response("INTERNAL_ERROR", str(exc))
+
     def duplicate_profile(self, profile_id: str) -> dict[str, Any]:
         try:
             self._profiles_store.duplicate(profile_id)

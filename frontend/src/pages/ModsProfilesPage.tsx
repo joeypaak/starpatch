@@ -1,12 +1,9 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangleIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
-  CopyPlusIcon,
   FolderArchiveIcon,
   FolderPlusIcon,
-  PencilIcon,
   PlusIcon,
   SearchIcon,
   Trash2Icon,
@@ -23,6 +20,7 @@ import type {
   ModPack,
   Profile,
 } from "@/api/client";
+import { ProfileStrip } from "@/components/ProfileStrip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,7 +45,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -75,10 +72,12 @@ export function ModsProfilesPage({
   state,
   activeProfile,
   pendingConflicts,
+  isDraggingFiles,
   t,
   onSelectProfile,
   onCreateProfile,
   onRenameProfile,
+  onReorderProfiles,
   onDuplicateProfile,
   onDeleteProfile,
   onToggleMod,
@@ -93,10 +92,12 @@ export function ModsProfilesPage({
   state: AppState;
   activeProfile: Profile;
   pendingConflicts: ImportConflict[];
+  isDraggingFiles: boolean;
   t: Messages;
   onSelectProfile: (id: string) => void;
   onCreateProfile: (name: string) => Promise<boolean>;
   onRenameProfile: (id: string, name: string) => Promise<boolean>;
+  onReorderProfiles: (profileIds: string[]) => Promise<{ ok: boolean; code?: string; error?: string }>;
   onDuplicateProfile: (id: string) => Promise<boolean>;
   onDeleteProfile: (id: string) => Promise<boolean>;
   onToggleMod: (profileId: string, modId: string, enabled: boolean) => void;
@@ -112,7 +113,6 @@ export function ModsProfilesPage({
   const [filter, setFilter] = useState<ModFilter>("all");
   const [expandedModId, setExpandedModId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [openMenuProfileId, setOpenMenuProfileId] = useState<string | null>(null);
   const [profileToRename, setProfileToRename] = useState<Profile | null>(null);
   const [profileToDelete, setProfileToDelete] = useState<Profile | null>(null);
   const [profileNameDraft, setProfileNameDraft] = useState("");
@@ -194,94 +194,41 @@ export function ModsProfilesPage({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3.5 overflow-hidden px-5 py-4">
-      {/* 1. Profile Switcher & CRUD Strip */}
-      <div className="flex shrink-0 items-center gap-2">
-        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
-          {state.profiles.map((profile) => {
-            const isSelected = profile.id === activeProfile.id;
-            const isMenuOpen = isSelected && openMenuProfileId === profile.id;
-            return (
-              <DropdownMenu
-                key={profile.id}
-                modal={false}
-                open={isMenuOpen}
-                onOpenChange={(nextOpen, eventDetails) => {
-                  if (!isSelected) {
-                    eventDetails.cancel();
-                    if (nextOpen) {
-                      setOpenMenuProfileId(null);
-                      onSelectProfile(profile.id);
-                    }
-                    return;
-                  }
-                  setOpenMenuProfileId(nextOpen ? profile.id : null);
-                }}
-              >
-                <DropdownMenuTrigger
-                  title={profile.name}
-                  className={cn(
-                    "group/pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isSelected
-                      ? "border-primary/45 bg-primary/14 text-foreground"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <span className="max-w-[130px] truncate">{profile.name}</span>
-                  <span className="text-xs opacity-70 tabular-nums">
-                    {profile.is_builtin ? "·" : profile.enabled_mod_ids.length}
-                  </span>
-                  {isSelected && (
-                    <ChevronDownIcon className="size-3 opacity-60 transition-transform duration-200 group-hover/pill:opacity-90 group-data-[popup-open]/pill:rotate-180 group-data-[popup-open]/pill:opacity-100" />
-                  )}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-44">
-                  <DropdownMenuItem
-                    disabled={profile.is_builtin}
-                    onClick={() => {
-                      setProfileNameDraft(profile.name);
-                      setProfileToRename(profile);
-                    }}
-                  >
-                    <PencilIcon className="size-4" />
-                    {t.renameProfile}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={async () => {
-                      const ok = await onDuplicateProfile(profile.id);
-                      if (ok) toast.success(`Duplicated "${profile.name}"`);
-                    }}
-                  >
-                    <CopyPlusIcon className="size-4" />
-                    {t.duplicateProfile}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={profile.is_builtin}
-                    onClick={() => setProfileToDelete(profile)}
-                  >
-                    <Trash2Icon className="size-4" />
-                    {t.deleteProfile}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            );
-          })}
-        </div>
-
-        <Button
-          size="icon"
-          variant="outline"
-          aria-label={t.newProfile}
-          onClick={() => {
-            setProfileNameDraft("");
-            setCreateOpen(true);
-          }}
+    <div
+      role="region"
+      aria-label={t.modDropZone}
+      className="relative flex h-full min-h-0 flex-col gap-3.5 overflow-hidden px-5 py-4"
+    >
+      {isDraggingFiles && (
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-background/95 p-6 text-center"
         >
-          <PlusIcon className="size-4" />
-        </Button>
-      </div>
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <UploadIcon aria-hidden="true" className="size-6" />
+          </div>
+          <p className="text-base font-semibold">{t.dropModsTitle}</p>
+          <p className="max-w-xs text-sm text-muted-foreground">{t.dropModsHint}</p>
+        </div>
+      )}
+      {/* 1. Profile Switcher & CRUD Strip */}
+      <ProfileStrip
+        profiles={state.profiles}
+        activeProfileId={activeProfile.id}
+        t={t}
+        onSelectProfile={onSelectProfile}
+        onReorderProfiles={onReorderProfiles}
+        onCreateProfile={() => {
+          setProfileNameDraft("");
+          setCreateOpen(true);
+        }}
+        onRenameProfile={(profile) => {
+          setProfileNameDraft(profile.name);
+          setProfileToRename(profile);
+        }}
+        onDuplicateProfile={onDuplicateProfile}
+        onDeleteProfile={setProfileToDelete}
+      />
 
       {/* 2. Search, Filter & Add Mod Toolbar */}
       <div className="flex shrink-0 items-center gap-2">
@@ -585,6 +532,13 @@ export function ModsProfilesPage({
           />
         )}
       </div>
+
+      {state.mods.length > 0 && (
+        <p className="flex shrink-0 items-center justify-center gap-2 text-center text-xs text-muted-foreground">
+          <UploadIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          {t.dropModsHint}
+        </p>
+      )}
 
       {/* Create Profile Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
