@@ -1,0 +1,221 @@
+import { useEffect, useState } from "react";
+import { CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
+import { toast } from "sonner";
+import {
+  closeAboutWindow,
+  getAppState,
+  subscribeBackendEvents,
+  type AppState,
+  type LanguageCode,
+  type PlatformName,
+  type ThemeMode,
+} from "@/api/client";
+import { TrafficLights } from "@/components/TrafficLights";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Toaster } from "@/components/ui/sonner";
+import { useSyncTheme } from "@/hooks/useSyncTheme";
+import { getMessages } from "@/i18n";
+
+const PLATFORM_LABELS: Record<PlatformName, string> = {
+  macos: "macOS",
+  windows: "Windows",
+  linux: "Linux",
+};
+
+const RUNTIME_STACK = "pywebview · React · Python";
+
+export function AboutWindow() {
+  const [state, setState] = useState<AppState | null>(null);
+  const [theme, setTheme] = useState<ThemeMode>("system");
+  const [language, setLanguage] = useState<LanguageCode>("en");
+  const [copied, setCopied] = useState(false);
+
+  useSyncTheme(theme);
+  const t = getMessages(language);
+
+  useEffect(() => {
+    let active = true;
+    void getAppState()
+      .then((loaded) => {
+        if (!active) return;
+        setState(loaded);
+        setTheme(loaded.settings.theme);
+        setLanguage(loaded.settings.language);
+      })
+      .catch(() => {
+        // Keep fallback metadata visible even if bridge call fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    return subscribeBackendEvents((event) => {
+      if (event.type === "settings_updated") {
+        const nextTheme = event.payload.theme;
+        if (nextTheme === "system" || nextTheme === "light" || nextTheme === "dark") {
+          setTheme(nextTheme);
+        }
+        const nextLang = event.payload.language;
+        if (nextLang === "en" || nextLang === "ko") {
+          setLanguage(nextLang);
+        }
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        void closeAboutWindow();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const version = state?.status.app_version ?? "0.1.0";
+  const platformLabel = state ? PLATFORM_LABELS[state.status.platform] : "macOS";
+  const useCustomTrafficLights = state?.status.use_custom_traffic_lights ?? true;
+
+  const gameStatusLabel = !state
+    ? t.checking
+    : state.status.game_found
+      ? t.detected(state.status.game_source)
+      : t.notFound;
+
+  const smapiStatusLabel = !state
+    ? t.checking
+    : state.status.smapi_installed
+      ? t.installed
+      : t.notInstalled;
+
+  const handleCopyInfo = async () => {
+    const summary = [
+      `starpatch v${version}`,
+      `Platform: ${platformLabel}`,
+      `Runtime: ${RUNTIME_STACK}`,
+      `Stardew Valley: ${gameStatusLabel}`,
+      `SMAPI: ${smapiStatusLabel}`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopied(true);
+      toast.success(t.aboutInfoCopied);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Could not copy to clipboard");
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-background text-foreground select-none">
+      {/* Blended Titlebar */}
+      <header className="shrink-0">
+        {useCustomTrafficLights ? (
+          <div className="flex h-11 items-center pl-4">
+            <TrafficLights closeOnly onClose={() => void closeAboutWindow()} />
+            <div className="pywebview-drag-region flex h-full flex-1 items-center justify-center pr-[74px]">
+              <span className="pointer-events-none text-xs font-medium text-muted-foreground">
+                {t.aboutStarpatch}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-[52px] items-center px-4" data-tauri-drag-region="">
+            <div className="w-[74px] shrink-0" aria-hidden="true" />
+            <span className="pointer-events-none flex-1 text-center text-xs font-medium text-muted-foreground">
+              {t.aboutStarpatch}
+            </span>
+            <div className="w-[74px] shrink-0" aria-hidden="true" />
+          </div>
+        )}
+      </header>
+
+      {/* Main About Content */}
+      <main className="flex min-h-0 flex-1 flex-col items-center justify-between px-6 pt-2 pb-6">
+        <div className="flex flex-col items-center text-center">
+          <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20">
+            <SparklesIcon className="size-7 text-starlight" />
+          </div>
+
+          <h1 className="text-xl font-bold tracking-[-0.02em]">
+            starpatch <span className="text-starlight">✦</span>
+          </h1>
+
+          <div className="mt-1.5 flex items-center gap-2">
+            <Badge variant="secondary" className="tabular-nums">
+              v{version}
+            </Badge>
+            <span className="text-xs text-muted-foreground">{t.aboutSubtitle}</span>
+          </div>
+
+          <p className="mt-3 max-w-[268px] text-xs leading-relaxed text-muted-foreground">
+            {t.aboutTagline}
+          </p>
+        </div>
+
+        {/* App & Environment Details */}
+        <section
+          aria-label={t.aboutStarpatch}
+          className="w-full overflow-hidden rounded-xl border bg-card text-xs"
+        >
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="text-muted-foreground">{t.aboutPlatform}</span>
+            <span className="font-medium">{platformLabel}</span>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="text-muted-foreground">{t.aboutRuntime}</span>
+            <span className="font-medium">{RUNTIME_STACK}</span>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="text-muted-foreground">{t.aboutStardewStatus}</span>
+            <span
+              className={
+                state?.status.game_found
+                  ? "font-medium text-primary"
+                  : "font-medium text-muted-foreground"
+              }
+            >
+              {gameStatusLabel}
+            </span>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <span className="text-muted-foreground">{t.aboutSmapiStatus}</span>
+            <span
+              className={
+                state?.status.smapi_installed
+                  ? "font-medium text-primary"
+                  : "font-medium text-muted-foreground"
+              }
+            >
+              {smapiStatusLabel}
+            </span>
+          </div>
+        </section>
+
+        {/* Actions */}
+        <div className="flex w-full justify-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleCopyInfo()}
+            className="gap-1.5 px-4"
+          >
+            {copied ? <CheckIcon className="size-3.5 text-primary" /> : <CopyIcon className="size-3.5" />}
+            {t.aboutCopyInfo}
+          </Button>
+        </div>
+      </main>
+
+      <Toaster position="bottom-center" theme={theme} richColors />
+    </div>
+  );
+}

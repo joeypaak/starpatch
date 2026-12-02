@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Stardew Spring Morning (Light) — Crisp Alabaster, Pure White Cards, Spring Leaf Green, Starfruit Gold */
+:root {
+  color-scheme: light;
+  --background: #faf9f6;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --primary: #2f9e44;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f1ec;
+  --secondary-foreground: #1c1917;
+  --muted: #f2f1ec;
+  --muted-foreground: #66635e;
+  --accent: #eceae3;
+  --accent-foreground: #1c1917;
+  --destructive: #e03131;
+  --border: #e6e3dc;
+  --input: #d6d3cb;
+  --ring: rgba(47, 158, 68, 0.38);
+  --starlight: #f0a500;
+  --radius: 0.75rem;
+}
+
+/* Stardew Starry Night (Dark) — Crisp Midnight Navy, Elevated Slate, Meadow Green, Starfruit Gold */
+.dark {
+  color-scheme: dark;
+  --background: #0f131d;
+  --foreground: #f8fafc;
+  --card: #171d2b;
+  --card-foreground: #f8fafc;
+  --popover: #1c2333;
+  --popover-foreground: #f8fafc;
+  --primary: #40c057;
+  --primary-foreground: #071b0b;
+  --secondary: #21293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #21293b;
+  --muted-foreground: #94a3b8;
+  --accent: #283247;
+  --accent-foreground: #f8fafc;
+  --destructive: #ff6b6b;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: rgba(64, 192, 87, 0.45);
+  --starlight: #fcc419;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist Variable", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-starlight: var(--starlight);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
