@@ -48,8 +48,23 @@ def _slugify_profile_id(name: str, existing_ids: set[str]) -> str:
     return candidate
 
 
-def _builtin_vanilla() -> Profile:
-    return Profile(id=VANILLA_PROFILE_ID, name="Vanilla", is_builtin=True, enabled_mod_ids=[])
+def _normalize_emoji(emoji: str | None) -> str | None:
+    if emoji is None:
+        return None
+    clean = emoji.strip()
+    if not clean:
+        return None
+    return clean[:16]
+
+
+def _builtin_vanilla(emoji: str | None = None) -> Profile:
+    return Profile(
+        id=VANILLA_PROFILE_ID,
+        name="Vanilla",
+        emoji=_normalize_emoji(emoji),
+        is_builtin=True,
+        enabled_mod_ids=[],
+    )
 
 
 class SettingsStore:
@@ -90,8 +105,9 @@ class ProfilesStore:
         return self._path
 
     def _normalize(self, data: ProfilesData) -> ProfilesData:
+        vanilla_emoji = _normalize_emoji(data.vanilla_emoji)
         user_profiles = [
-            p.model_copy(update={"is_builtin": False})
+            p.model_copy(update={"is_builtin": False, "emoji": _normalize_emoji(p.emoji)})
             for p in data.profiles
             if p.id != VANILLA_PROFILE_ID
         ]
@@ -105,7 +121,7 @@ class ProfilesStore:
                 )
             ]
 
-        all_profiles = [_builtin_vanilla(), *user_profiles]
+        all_profiles = [_builtin_vanilla(vanilla_emoji), *user_profiles]
         order = {profile_id: index for index, profile_id in enumerate(data.profile_order)}
         all_profiles.sort(key=lambda profile: order.get(profile.id, len(order)))
         valid_ids = {p.id for p in all_profiles}
@@ -118,6 +134,7 @@ class ProfilesStore:
             active_profile_id=active_id,
             profiles=all_profiles,
             profile_order=[p.id for p in all_profiles],
+            vanilla_emoji=vanilla_emoji,
         )
 
     def load(self) -> ProfilesData:
@@ -137,6 +154,7 @@ class ProfilesStore:
             active_profile_id=normalized.active_profile_id,
             profiles=[p for p in normalized.profiles if not p.is_builtin],
             profile_order=normalized.profile_order,
+            vanilla_emoji=normalized.vanilla_emoji,
         )
         atomic_write_json(self._path, persisted.model_dump(mode="json"))
         return normalized
@@ -148,7 +166,10 @@ class ProfilesStore:
         return self.save(data.model_copy(update={"active_profile_id": profile_id}))
 
     def create(
-        self, name: str, enabled_mod_ids: list[str] | None = None
+        self,
+        name: str,
+        enabled_mod_ids: list[str] | None = None,
+        emoji: str | None = None,
     ) -> tuple[ProfilesData, Profile]:
         clean_name = name.strip()
         if not clean_name:
@@ -158,6 +179,7 @@ class ProfilesStore:
         new_profile = Profile(
             id=_slugify_profile_id(clean_name, existing_ids),
             name=clean_name,
+            emoji=_normalize_emoji(emoji),
             is_builtin=False,
             enabled_mod_ids=list(dict.fromkeys(enabled_mod_ids or [])),
         )
@@ -168,6 +190,24 @@ class ProfilesStore:
             }
         )
         return self.save(updated), new_profile
+
+    def set_emoji(self, profile_id: str, emoji: str | None) -> ProfilesData:
+        """Set or clear a profile's optional emoji (including built-in Vanilla)."""
+        normalized = _normalize_emoji(emoji)
+        data = self.load()
+        if profile_id == VANILLA_PROFILE_ID:
+            return self.save(data.model_copy(update={"vanilla_emoji": normalized}))
+        found = False
+        profiles: list[Profile] = []
+        for profile in data.profiles:
+            if profile.id == profile_id:
+                found = True
+                profiles.append(profile.model_copy(update={"emoji": normalized}))
+            else:
+                profiles.append(profile)
+        if not found:
+            raise ValueError(f"Profile not found: {profile_id}")
+        return self.save(data.model_copy(update={"profiles": profiles}))
 
     def reorder(self, profile_ids: list[str]) -> ProfilesData:
         """Persist a complete ordering without changing profiles or the active selection."""
@@ -203,7 +243,11 @@ class ProfilesStore:
         if source is None:
             raise ValueError(f"Profile not found: {profile_id}")
         copy_name = f"{source.name} Copy"
-        return self.create(copy_name, enabled_mod_ids=list(source.enabled_mod_ids))
+        return self.create(
+            copy_name,
+            enabled_mod_ids=list(source.enabled_mod_ids),
+            emoji=source.emoji,
+        )
 
     def delete(self, profile_id: str) -> ProfilesData:
         if profile_id == VANILLA_PROFILE_ID:

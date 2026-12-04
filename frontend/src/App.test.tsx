@@ -29,6 +29,7 @@ function makeState(overrides?: Partial<AppState>): AppState {
       game_dir_override: null,
       include_smapi_builtins: true,
       theme: "system",
+      color_scheme: "rosepine",
       language: "en",
       show_in_menu_bar: false,
       dismissed_first_run_import: true,
@@ -73,9 +74,11 @@ afterEach(() => {
   window.history.replaceState({}, "", "/");
   delete window.pywebview;
   document.documentElement.classList.remove("dark");
+  delete document.documentElement.dataset.theme;
   useAppStore.setState({
     state: null,
-    activeTab: "main",
+    activeTab: "mods",
+    playDrawerOpen: false,
     loading: false,
     launching: false,
     installingSmapi: false,
@@ -127,16 +130,10 @@ describe("App", () => {
       expect(minimizeMock).toHaveBeenCalled();
     });
 
-    // Main page: big play button + profile switcher + full-height bottom tab bar
-    const mainPlayButton = await screen.findByRole("button", { name: /launch stardew valley/i });
-    expect(mainPlayButton).toBeEnabled();
-    expect(mainPlayButton).toHaveClass("size-48", "rounded-full", "border-border", "bg-muted/40");
-    expect(mainPlayButton.textContent).toBe("");
-    expect(mainPlayButton.querySelector("svg")).toHaveClass("size-10");
-    expect(mainPlayButton.querySelector("svg")).not.toHaveClass("ml-1");
-    expect(mainPlayButton.parentElement).toHaveClass("items-center", "justify-center");
+    // Starts on Mods tab (no Play tab) with always-visible Play drawer peek handle
+    expect(await screen.findByPlaceholderText(/search mods/i)).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^play$/i })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Top profile picker")).toBeInTheDocument();
-    expect(screen.getByLabelText("Main profile switcher")).toBeInTheDocument();
     const navTabList = screen.getByRole("tablist");
     expect(navTabList).toHaveClass("group-data-horizontal/tabs:h-20");
     expect(navTabList).not.toHaveClass("group-data-horizontal/tabs:h-8");
@@ -144,10 +141,28 @@ describe("App", () => {
     expect(navIndicator).toBeInTheDocument();
     expect(navIndicator).toHaveStyle({ transform: "translateX(0%)" });
 
-    // Switch to Mods tab, open profile menu by clicking profile pill, and toggle animated mod info disclosure
-    fireEvent.click(screen.getByRole("tab", { name: /^mods$/i }));
-    expect(await screen.findByPlaceholderText(/search mods/i)).toBeInTheDocument();
-    expect(navIndicator).toHaveStyle({ transform: "translateX(100%)" });
+    // Open the Play drawer via the bottom peek handle, verify MainPage hero Play button, then hide it
+    const peekButton = screen.getByRole("button", { name: /open play drawer/i });
+    expect(peekButton).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(peekButton);
+    const playDrawer = await screen.findByRole("dialog", { name: /play drawer/i });
+    expect(playDrawer.querySelector('[data-slot="active-profile-indicator"]')).toHaveTextContent(
+      "Modded",
+    );
+    const mainPlayButton = within(playDrawer).getByRole("button", {
+      name: /launch stardew valley/i,
+    });
+    expect(mainPlayButton).toBeEnabled();
+    expect(mainPlayButton).toHaveClass("size-48", "rounded-full", "border-border", "bg-muted/40");
+    expect(mainPlayButton.textContent).toBe("");
+    expect(mainPlayButton.querySelector("svg")).toHaveClass("size-10");
+    expect(mainPlayButton.querySelector("svg")).not.toHaveClass("ml-1");
+    expect(mainPlayButton.parentElement).toHaveClass("items-center", "justify-center");
+    fireEvent.click(within(playDrawer).getByRole("button", { name: /hide play drawer/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /play drawer/i })).not.toBeInTheDocument();
+    });
+    expect(peekButton).toHaveAttribute("aria-expanded", "false");
 
     // First click on an unselected profile selects it without opening the actions menu
     fireEvent.click(screen.getByRole("button", { name: /^vanilla\b/i }));
@@ -195,6 +210,7 @@ describe("App", () => {
     // Switch to System tab
     fireEvent.click(screen.getByRole("tab", { name: /^system$/i }));
     expect(await screen.findByText(/detected \(steam\)/i)).toBeInTheDocument();
+    expect(navIndicator).toHaveStyle({ transform: "translateX(100%)" });
     fireEvent.click(screen.getByRole("button", { name: /detected paths/i }));
     expect(await screen.findByText("/tmp/Stardew/Contents/MacOS/StardewModdingAPI")).toBeInTheDocument();
 
@@ -204,6 +220,22 @@ describe("App", () => {
     fireEvent.click(menuBarSwitch);
     await waitFor(() => {
       expect(updateSettingsMock).toHaveBeenCalledWith({ show_in_menu_bar: true });
+    });
+
+    // Default color scheme is Rosé Pine
+    expect(document.documentElement.dataset.theme).toBe("rosepine");
+
+    // Switch color scheme to Everforest and verify data-theme applies
+    fireEvent.click(screen.getByRole("combobox", { name: /color scheme/i }));
+    const everforestOption = await screen.findByRole("option", { name: /everforest/i });
+    fireEvent.pointerDown(everforestOption);
+    fireEvent.mouseDown(everforestOption);
+    fireEvent.pointerUp(everforestOption);
+    fireEvent.mouseUp(everforestOption);
+    fireEvent.click(everforestOption);
+    await waitFor(() => {
+      expect(updateSettingsMock).toHaveBeenCalledWith({ color_scheme: "everforest" });
+      expect(document.documentElement.dataset.theme).toBe("everforest");
     });
 
     // Switch theme to dark and verify shadcn .dark class applies
@@ -240,13 +272,14 @@ describe("App", () => {
       };
 
       const { container } = render(<App />);
-      const playButton = await screen.findByRole("button", { name: t.launchGame });
-      expect(playButton).toHaveClass("size-48");
-      expect(playButton.textContent).toBe("");
-      expect(container.querySelector('[data-slot="running-text"]')).not.toBeInTheDocument();
-      fireEvent.click(playButton);
+      const topPlayButton = await screen.findByRole("button", { name: t.play });
+      expect(screen.queryByRole("dialog", { name: t.playDrawerTitle })).not.toBeInTheDocument();
 
-      await waitFor(() => expect(playButton).toHaveAccessibleName(t.running));
+      // Clicking the top-bar Play button launches the game and opens the bottom drawer
+      fireEvent.click(topPlayButton);
+
+      const drawer = await screen.findByRole("dialog", { name: t.playDrawerTitle });
+      const playButton = await within(drawer).findByRole("button", { name: t.running });
       expect(playButton).toBeDisabled();
       expect(playButton).toHaveClass("size-16", "rounded-full", "border-border", "bg-muted/40");
       expect(playButton).toHaveClass("disabled:opacity-50");
@@ -264,9 +297,20 @@ describe("App", () => {
           within(runningText as HTMLElement).getByText(`${t.running} • `.repeat(repeats).trim()),
         ).toBeInTheDocument();
       }
-      expect(screen.getByLabelText("Main profile switcher")).toBeEnabled();
+      expect(screen.getByLabelText("Top profile picker")).toBeEnabled();
       fireEvent.click(playButton);
       expect(launchMock).toHaveBeenCalledTimes(1);
+
+      // Hide drawer via backdrop click, then reopen from the bottom peek bar
+      const backdrop = container.querySelector('[data-slot="play-drawer-backdrop"]');
+      expect(backdrop).toBeInTheDocument();
+      fireEvent.click(backdrop as HTMLElement);
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog", { name: t.playDrawerTitle })).not.toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByRole("button", { name: t.openPlayDrawer }));
+      const reopenedDrawer = await screen.findByRole("dialog", { name: t.playDrawerTitle });
+      const reopenedPlayButton = within(reopenedDrawer).getByRole("button", { name: t.running });
 
       act(() => {
         window.dispatchEvent(
@@ -275,10 +319,10 @@ describe("App", () => {
           }),
         );
       });
-      await waitFor(() => expect(playButton).toBeEnabled());
-      expect(playButton).toHaveAccessibleName(t.launchGame);
-      expect(playButton).toHaveClass("size-48");
-      expect(playButton.querySelector("svg")).toHaveClass("size-10");
+      await waitFor(() => expect(reopenedPlayButton).toBeEnabled());
+      expect(reopenedPlayButton).toHaveAccessibleName(t.launchGame);
+      expect(reopenedPlayButton).toHaveClass("size-48");
+      expect(reopenedPlayButton.querySelector("svg")).toHaveClass("size-10");
       expect(container.querySelector('[data-slot="running-text"]')).not.toBeInTheDocument();
     },
   );
@@ -304,6 +348,7 @@ describe("App", () => {
       };
 
       const { container } = render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: /open play drawer/i }));
       const playButton = await screen.findByRole("button", { name: /launch stardew valley/i });
       expect(playButton).toBeDisabled();
       expect(playButton).toHaveClass("size-48", "rounded-full", "disabled:opacity-50");
@@ -344,8 +389,7 @@ describe("App", () => {
           <App />
         </VirtuosoMockContext.Provider>,
       );
-      await screen.findByRole("button", { name: /launch stardew valley/i });
-      fireEvent.click(screen.getByRole("tab", { name: /^mods$/i }));
+      await screen.findByPlaceholderText(/search mods/i);
       const dropArea = screen.getByRole("region", { name: "Mod import drop area" });
       const dataTransfer = {
         types: ["Files"],
@@ -395,8 +439,7 @@ describe("App", () => {
       },
     };
     const { unmount } = render(<App />);
-    await screen.findByRole("button", { name: /launch stardew valley/i });
-    fireEvent.click(screen.getByRole("tab", { name: /^mods$/i }));
+    await screen.findByPlaceholderText(/search mods/i);
 
     await act(async () => {
       expect(await useAppStore.getState().reorderProfiles(["modded", "vanilla"]))
@@ -429,7 +472,7 @@ describe("App", () => {
       },
     };
     render(<App />);
-    await screen.findByRole("button", { name: /launch stardew valley/i });
+    await screen.findByPlaceholderText(/search mods/i);
 
     await act(async () => {
       expect(await useAppStore.getState().reorderProfiles(["modded", "vanilla"])).toEqual({
@@ -484,7 +527,9 @@ describe("App", () => {
         <App />
       </VirtuosoMockContext.Provider>,
     );
-    await screen.findByRole("button", { name: /launch stardew valley/i });
+    await screen.findByPlaceholderText(/search mods/i);
+    fireEvent.click(screen.getByRole("tab", { name: /^system$/i }));
+    await screen.findByText(/detected \(steam\)/i);
     act(() => {
       window.dispatchEvent(new CustomEvent("starpatch:event", {
         detail: { type: "files_dropped", payload: { paths: [path] } },
@@ -529,7 +574,7 @@ describe("App", () => {
       },
     };
     render(<App />);
-    await screen.findByRole("button", { name: /launch stardew valley/i });
+    await screen.findByPlaceholderText(/search mods/i);
     const drop = () => act(() => {
       window.dispatchEvent(new CustomEvent("starpatch:event", {
         detail: { type: "files_dropped", payload: { paths: ["/Downloads/mod.zip"] } },
@@ -556,14 +601,90 @@ describe("App", () => {
       },
     };
     render(<App />);
-    await screen.findByRole("button", { name: /launch stardew valley/i });
+    await screen.findByPlaceholderText(/search mods/i);
+    fireEvent.click(screen.getByRole("tab", { name: /^system$/i }));
+    await screen.findByText(/detected \(steam\)/i);
     act(() => {
       window.dispatchEvent(new CustomEvent("starpatch:event", {
         detail: { type: "files_dropped", payload: { paths: ["", " ", 12, null] } },
       }));
     });
     expect(importMock).not.toHaveBeenCalled();
-    expect(screen.getByRole("tab", { name: /^play$/i })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^system$/i })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("sets a profile emoji and displays it in the profile strip, picker, and Play drawer", async () => {
+    const OriginalResizeObserver = window.ResizeObserver;
+    window.ResizeObserver = class MockResizeObserver {
+      private cb: ResizeObserverCallback;
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+      }
+      observe(target: Element) {
+        const height = target.hasAttribute("frimousse-viewport") ? 260 : 32;
+        this.cb(
+          [
+            {
+              target,
+              contentRect: { height, width: 320 } as DOMRectReadOnly,
+              borderBoxSize: [{ blockSize: height, inlineSize: 320 }],
+              contentBoxSize: [{ blockSize: height, inlineSize: 320 }],
+            } as unknown as ResizeObserverEntry,
+          ],
+          this as unknown as ResizeObserver,
+        );
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+
+    try {
+      const baseState = makeState();
+      const setEmojiMock = vi.fn().mockImplementation(async (profileId: string, emoji: string | null) => ({
+        ok: true,
+        data: makeState({
+          profiles: baseState.profiles.map((p) => (p.id === profileId ? { ...p, emoji } : p)),
+        }),
+      }));
+
+      window.pywebview = {
+        api: {
+          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+          set_profile_emoji: setEmojiMock,
+        },
+      };
+
+      render(
+        <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 68 }}>
+          <App />
+        </VirtuosoMockContext.Provider>,
+      );
+
+      await screen.findByPlaceholderText(/search mods/i);
+
+      // Open Modded profile menu and pick "Set emoji"
+      fireEvent.click(screen.getByRole("button", { name: /^modded\b/i }));
+      fireEvent.click(await screen.findByRole("menuitem", { name: /set emoji/i }));
+
+      // Search for an emoji in the offline frimousse picker, select it, and save
+      const emojiSearch = await screen.findByPlaceholderText(/search emoji/i);
+      fireEvent.change(emojiSearch, { target: { value: "sheaf of rice" } });
+      fireEvent.click(await screen.findByRole("gridcell", { name: /sheaf of rice|🌾/i }));
+      fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+      await waitFor(() => {
+        expect(setEmojiMock).toHaveBeenCalledWith("modded", "🌾");
+      });
+
+      // Emoji renders in top picker and inside the Play drawer's active profile indicator
+      expect(screen.getByLabelText("Top profile picker")).toHaveTextContent("🌾Modded");
+      fireEvent.click(screen.getByRole("button", { name: /open play drawer/i }));
+      const drawer = await screen.findByRole("dialog", { name: /play drawer/i });
+      const indicator = drawer.querySelector('[data-slot="active-profile-indicator"]');
+      expect(indicator).toHaveTextContent("🌾Modded");
+    } finally {
+      window.ResizeObserver = OriginalResizeObserver;
+    }
   });
 
   it("renders the dedicated About window when launched with ?window=about", async () => {
@@ -593,12 +714,16 @@ describe("App", () => {
     act(() => {
       window.dispatchEvent(
         new CustomEvent("starpatch:event", {
-          detail: { type: "settings_updated", payload: { theme: "dark", language: "ko" } },
+          detail: {
+            type: "settings_updated",
+            payload: { theme: "dark", color_scheme: "gruvbox", language: "ko" },
+          },
         }),
       );
     });
     await waitFor(() => {
       expect(document.documentElement.classList.contains("dark")).toBe(true);
+      expect(document.documentElement.dataset.theme).toBe("gruvbox");
       expect(screen.getByText("Starpatch 정보")).toBeInTheDocument();
     });
 
@@ -627,7 +752,7 @@ describe("App", () => {
       </VirtuosoMockContext.Provider>,
     );
 
-    expect(await screen.findByRole("button", { name: /launch stardew valley/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^play$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /close window/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /minimize window/i })).not.toBeInTheDocument();
   });

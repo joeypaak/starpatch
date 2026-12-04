@@ -5,53 +5,151 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Stardew Spring Morning (Light) — Crisp Alabaster, Pure White Cards, Spring Leaf Green, Starfruit Gold */
-:root {
+/* Rosé Pine Dawn (Light, default) — https://rosepinetheme.com/palette */
+:root,
+:root[data-theme="rosepine"] {
   color-scheme: light;
-  --background: #faf9f6;
-  --foreground: #1c1917;
-  --card: #ffffff;
-  --card-foreground: #1c1917;
-  --popover: #ffffff;
-  --popover-foreground: #1c1917;
-  --primary: #2f9e44;
-  --primary-foreground: #ffffff;
-  --secondary: #f2f1ec;
-  --secondary-foreground: #1c1917;
-  --muted: #f2f1ec;
-  --muted-foreground: #66635e;
-  --accent: #eceae3;
-  --accent-foreground: #1c1917;
-  --destructive: #e03131;
-  --border: #e6e3dc;
-  --input: #d6d3cb;
-  --ring: rgba(47, 158, 68, 0.38);
-  --starlight: #f0a500;
+  --background: #faf4ed;
+  --foreground: #575279;
+  --card: #fffaf3;
+  --card-foreground: #575279;
+  --popover: #fffaf3;
+  --popover-foreground: #575279;
+  --primary: #286983;
+  --primary-foreground: #faf4ed;
+  --secondary: #f4ede8;
+  --secondary-foreground: #575279;
+  --muted: #f4ede8;
+  --muted-foreground: #797593;
+  --accent: #f2e9e1;
+  --accent-foreground: #575279;
+  --destructive: #b4637a;
+  --border: #dfdad9;
+  --input: #cecacd;
+  --ring: rgba(40, 105, 131, 0.38);
+  --starlight: #ea9d34;
   --radius: 0.75rem;
 }
 
-/* Stardew Starry Night (Dark) — Crisp Midnight Navy, Elevated Slate, Meadow Green, Starfruit Gold */
-.dark {
+/* Rosé Pine Main (Dark, default) — https://rosepinetheme.com/palette */
+.dark,
+.dark[data-theme="rosepine"] {
   color-scheme: dark;
-  --background: #0f131d;
-  --foreground: #f8fafc;
-  --card: #171d2b;
-  --card-foreground: #f8fafc;
-  --popover: #1c2333;
-  --popover-foreground: #f8fafc;
-  --primary: #40c057;
-  --primary-foreground: #071b0b;
-  --secondary: #21293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #21293b;
-  --muted-foreground: #94a3b8;
-  --accent: #283247;
-  --accent-foreground: #f8fafc;
-  --destructive: #ff6b6b;
-  --border: rgba(255, 255, 255, 0.09);
-  --input: rgba(255, 255, 255, 0.16);
-  --ring: rgba(64, 192, 87, 0.45);
-  --starlight: #fcc419;
+  --background: #191724;
+  --foreground: #e0def4;
+  --card: #1f1d2e;
+  --card-foreground: #e0def4;
+  --popover: #26233a;
+  --popover-foreground: #e0def4;
+  --primary: #ebbcba;
+  --primary-foreground: #191724;
+  --secondary: #21202e;
+  --secondary-foreground: #e0def4;
+  --muted: #21202e;
+  --muted-foreground: #908caa;
+  --accent: #26233a;
+  --accent-foreground: #e0def4;
+  --destructive: #eb6f92;
+  --border: #403d52;
+  --input: #524f67;
+  --ring: rgba(235, 188, 186, 0.42);
+  --starlight: #f6c177;
+}
+
+/* Everforest Light Medium — https://github.com/sainnhe/everforest */
+:root[data-theme="everforest"] {
+  color-scheme: light;
+  --background: #f4f0d9;
+  --foreground: #5c6a72;
+  --card: #fdf6e3;
+  --card-foreground: #5c6a72;
+  --popover: #fdf6e3;
+  --popover-foreground: #5c6a72;
+  --primary: #8da101;
+  --primary-foreground: #fdf6e3;
+  --secondary: #efebd4;
+  --secondary-foreground: #5c6a72;
+  --muted: #efebd4;
+  --muted-foreground: #829181;
+  --accent: #e6e2cc;
+  --accent-foreground: #5c6a72;
+  --destructive: #f85552;
+  --border: #e0dcc7;
+  --input: #a6b0a0;
+  --ring: rgba(141, 161, 1, 0.38);
+  --starlight: #dfa000;
+}
+
+/* Everforest Dark Medium — https://github.com/sainnhe/everforest */
+.dark[data-theme="everforest"] {
+  color-scheme: dark;
+  --background: #2d353b;
+  --foreground: #d3c6aa;
+  --card: #343f44;
+  --card-foreground: #d3c6aa;
+  --popover: #3d484d;
+  --popover-foreground: #d3c6aa;
+  --primary: #a7c080;
+  --primary-foreground: #232a2e;
+  --secondary: #3d484d;
+  --secondary-foreground: #d3c6aa;
+  --muted: #3d484d;
+  --muted-foreground: #9da9a0;
+  --accent: #475258;
+  --accent-foreground: #d3c6aa;
+  --destructive: #e67e80;
+  --border: #475258;
+  --input: #4f585e;
+  --ring: rgba(167, 192, 128, 0.42);
+  --starlight: #dbbc7f;
+}
+
+/* Gruvbox Light — https://github.com/morhetz/gruvbox */
+:root[data-theme="gruvbox"] {
+  color-scheme: light;
+  --background: #f2e5bc;
+  --foreground: #3c3836;
+  --card: #fbf1c7;
+  --card-foreground: #3c3836;
+  --popover: #fbf1c7;
+  --popover-foreground: #3c3836;
+  --primary: #af3a03;
+  --primary-foreground: #fbf1c7;
+  --secondary: #ebdbb2;
+  --secondary-foreground: #3c3836;
+  --muted: #ebdbb2;
+  --muted-foreground: #665c54;
+  --accent: #d5c4a1;
+  --accent-foreground: #3c3836;
+  --destructive: #9d0006;
+  --border: #d5c4a1;
+  --input: #bdae93;
+  --ring: rgba(175, 58, 3, 0.38);
+  --starlight: #b57614;
+}
+
+/* Gruvbox Dark — https://github.com/morhetz/gruvbox */
+.dark[data-theme="gruvbox"] {
+  color-scheme: dark;
+  --background: #282828;
+  --foreground: #ebdbb2;
+  --card: #3c3836;
+  --card-foreground: #ebdbb2;
+  --popover: #504945;
+  --popover-foreground: #ebdbb2;
+  --primary: #fe8019;
+  --primary-foreground: #282828;
+  --secondary: #32302f;
+  --secondary-foreground: #ebdbb2;
+  --muted: #32302f;
+  --muted-foreground: #a89984;
+  --accent: #504945;
+  --accent-foreground: #ebdbb2;
+  --destructive: #fb4934;
+  --border: #504945;
+  --input: #665c54;
+  --ring: rgba(254, 128, 25, 0.42);
+  --starlight: #fabd2f;
 }
 
 @theme inline {

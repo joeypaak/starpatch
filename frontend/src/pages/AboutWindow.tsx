@@ -6,6 +6,7 @@ import {
   getAppState,
   subscribeBackendEvents,
   type AppState,
+  type ColorScheme,
   type LanguageCode,
   type PlatformName,
   type ThemeMode,
@@ -29,10 +30,11 @@ const RUNTIME_STACK = "pywebview · React · Python";
 export function AboutWindow() {
   const [state, setState] = useState<AppState | null>(null);
   const [theme, setTheme] = useState<ThemeMode>("system");
+  const [colorScheme, setColorScheme] = useState<ColorScheme>("rosepine");
   const [language, setLanguage] = useState<LanguageCode>("en");
   const [copied, setCopied] = useState(false);
 
-  useSyncTheme(theme);
+  useSyncTheme(theme, colorScheme);
   const t = getMessages(language);
 
   useEffect(() => {
@@ -42,6 +44,7 @@ export function AboutWindow() {
         if (!active) return;
         setState(loaded);
         setTheme(loaded.settings.theme);
+        setColorScheme(loaded.settings.color_scheme);
         setLanguage(loaded.settings.language);
       })
       .catch(() => {
@@ -58,6 +61,14 @@ export function AboutWindow() {
         const nextTheme = event.payload.theme;
         if (nextTheme === "system" || nextTheme === "light" || nextTheme === "dark") {
           setTheme(nextTheme);
+        }
+        const nextScheme = event.payload.color_scheme;
+        if (
+          nextScheme === "rosepine" ||
+          nextScheme === "everforest" ||
+          nextScheme === "gruvbox"
+        ) {
+          setColorScheme(nextScheme);
         }
         const nextLang = event.payload.language;
         if (nextLang === "en" || nextLang === "ko") {

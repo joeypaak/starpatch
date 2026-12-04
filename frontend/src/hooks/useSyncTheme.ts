@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import type { ThemeMode } from "@/api/client";
+import type { ColorScheme, ThemeMode } from "@/api/client";
 
-export function useSyncTheme(theme: ThemeMode) {
+export function useSyncTheme(theme: ThemeMode, colorScheme: ColorScheme = "rosepine") {
   useEffect(() => {
     const root = document.documentElement;
+    root.dataset.theme = colorScheme;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
 
     const apply = () => {
@@ -17,5 +18,5 @@ export function useSyncTheme(theme: ThemeMode) {
       return () => mq.removeEventListener("change", apply);
     }
     return undefined;
-  }, [theme]);
+  }, [theme, colorScheme]);
 }

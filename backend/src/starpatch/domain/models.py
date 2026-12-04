@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 PlatformName = Literal["macos", "windows", "linux"]
 GameInstallSource = Literal["steam", "gog", "custom", "none"]
 ThemeMode = Literal["system", "light", "dark"]
+ColorScheme = Literal["rosepine", "everforest", "gruvbox"]
 LanguageCode = Literal["en", "ko"]
 
 VANILLA_PROFILE_ID = "vanilla"
@@ -45,6 +46,7 @@ class Settings(BaseModel):
     game_dir_override: str | None = None
     include_smapi_builtins: bool = True
     theme: ThemeMode = "system"
+    color_scheme: ColorScheme = "rosepine"
     language: LanguageCode = "en"
     show_in_menu_bar: bool = False
     dismissed_first_run_import: bool = False
@@ -96,6 +98,7 @@ class Profile(BaseModel):
 
     id: str
     name: str
+    emoji: str | None = None
     is_builtin: bool = False
     enabled_mod_ids: list[str] = Field(default_factory=list)
 
@@ -109,6 +112,7 @@ class ProfilesData(BaseModel):
     active_profile_id: str = DEFAULT_MODDED_PROFILE_ID
     profiles: list[Profile] = Field(default_factory=list)
     profile_order: list[str] = Field(default_factory=list)
+    vanilla_emoji: str | None = None
 
 
 class MissingDependency(BaseModel):

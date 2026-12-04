@@ -41,6 +41,11 @@ export function ProfileSelect({
         className={cn("bg-card", className)}
       >
         <SelectValue className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          {active?.emoji && (
+            <span aria-hidden="true" className="shrink-0 leading-none">
+              {active.emoji}
+            </span>
+          )}
           <span className="min-w-0 truncate font-medium" title={active?.name}>
             {active?.name ?? t.profile}
           </span>
@@ -54,6 +59,11 @@ export function ProfileSelect({
       <SelectContent align="start" alignItemWithTrigger={false}>
         {profiles.map((profile) => (
           <SelectItem key={profile.id} value={profile.id}>
+            {profile.emoji && (
+              <span aria-hidden="true" className="shrink-0 leading-none">
+                {profile.emoji}
+              </span>
+            )}
             <span className="min-w-0 flex-1 truncate font-medium" title={profile.name}>
               {profile.name}
             </span>

@@ -20,6 +20,7 @@ import type {
   ModPack,
   Profile,
 } from "@/api/client";
+import { ProfileEmojiPicker } from "@/components/ProfileEmojiPicker";
 import { ProfileStrip } from "@/components/ProfileStrip";
 import {
   AlertDialog,
@@ -77,6 +78,7 @@ export function ModsProfilesPage({
   onSelectProfile,
   onCreateProfile,
   onRenameProfile,
+  onSetProfileEmoji,
   onReorderProfiles,
   onDuplicateProfile,
   onDeleteProfile,
@@ -95,8 +97,9 @@ export function ModsProfilesPage({
   isDraggingFiles: boolean;
   t: Messages;
   onSelectProfile: (id: string) => void;
-  onCreateProfile: (name: string) => Promise<boolean>;
+  onCreateProfile: (name: string, emoji?: string | null) => Promise<boolean>;
   onRenameProfile: (id: string, name: string) => Promise<boolean>;
+  onSetProfileEmoji: (id: string, emoji: string | null) => Promise<boolean>;
   onReorderProfiles: (profileIds: string[]) => Promise<{ ok: boolean; code?: string; error?: string }>;
   onDuplicateProfile: (id: string) => Promise<boolean>;
   onDeleteProfile: (id: string) => Promise<boolean>;
@@ -114,8 +117,10 @@ export function ModsProfilesPage({
   const [expandedModId, setExpandedModId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [profileToRename, setProfileToRename] = useState<Profile | null>(null);
+  const [profileForEmoji, setProfileForEmoji] = useState<Profile | null>(null);
   const [profileToDelete, setProfileToDelete] = useState<Profile | null>(null);
   const [profileNameDraft, setProfileNameDraft] = useState("");
+  const [profileEmojiDraft, setProfileEmojiDraft] = useState("");
   const [modPendingRemove, setModPendingRemove] = useState<ModPack | null>(null);
 
   const enabledSet = useMemo(
@@ -164,10 +169,12 @@ export function ModsProfilesPage({
   const handleCreateSubmit = async () => {
     const trimmed = profileNameDraft.trim();
     if (!trimmed) return;
-    const ok = await onCreateProfile(trimmed);
+    const emoji = profileEmojiDraft.trim() || null;
+    const ok = await onCreateProfile(trimmed, emoji);
     if (ok) {
       setCreateOpen(false);
       setProfileNameDraft("");
+      setProfileEmojiDraft("");
       toast.success(`Created "${trimmed}"`);
     }
   };
@@ -180,6 +187,16 @@ export function ModsProfilesPage({
       setProfileToRename(null);
       setProfileNameDraft("");
       toast.success(`Renamed to "${trimmed}"`);
+    }
+  };
+
+  const handleEmojiSubmit = async () => {
+    if (!profileForEmoji) return;
+    const emoji = profileEmojiDraft.trim() || null;
+    const ok = await onSetProfileEmoji(profileForEmoji.id, emoji);
+    if (ok) {
+      setProfileForEmoji(null);
+      setProfileEmojiDraft("");
     }
   };
 
@@ -220,11 +237,16 @@ export function ModsProfilesPage({
         onReorderProfiles={onReorderProfiles}
         onCreateProfile={() => {
           setProfileNameDraft("");
+          setProfileEmojiDraft("");
           setCreateOpen(true);
         }}
         onRenameProfile={(profile) => {
           setProfileNameDraft(profile.name);
           setProfileToRename(profile);
+        }}
+        onEditEmoji={(profile) => {
+          setProfileEmojiDraft(profile.emoji ?? "");
+          setProfileForEmoji(profile);
         }}
         onDuplicateProfile={onDuplicateProfile}
         onDeleteProfile={setProfileToDelete}
@@ -546,22 +568,64 @@ export function ModsProfilesPage({
           <DialogHeader>
             <DialogTitle>{t.newProfile}</DialogTitle>
           </DialogHeader>
-          <Input
-            autoFocus
-            value={profileNameDraft}
-            onChange={(e) => setProfileNameDraft(e.target.value)}
-            placeholder={t.profileNamePlaceholder}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void handleCreateSubmit();
-            }}
-          />
-          <DialogFooter>
+          <div className="space-y-4">
+            <Input
+              autoFocus
+              value={profileNameDraft}
+              onChange={(e) => setProfileNameDraft(e.target.value)}
+              placeholder={t.profileNamePlaceholder}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleCreateSubmit();
+              }}
+            />
+            <ProfileEmojiPicker
+              value={profileEmojiDraft}
+              locale={state.settings.language}
+              onChange={setProfileEmojiDraft}
+              t={t}
+            />
+          </div>
+          <DialogFooter className="flex-row justify-end gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               {t.cancel}
             </Button>
             <Button disabled={!profileNameDraft.trim()} onClick={() => void handleCreateSubmit()}>
               {t.create}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Set Profile Emoji Dialog */}
+      <Dialog
+        open={Boolean(profileForEmoji)}
+        onOpenChange={(open) => {
+          if (!open) setProfileForEmoji(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {profileEmojiDraft.trim() && (
+                <span className="text-lg leading-none">{profileEmojiDraft.trim()}</span>
+              )}
+              <span className="truncate">
+                {profileForEmoji ? `${t.setProfileEmoji} — ${profileForEmoji.name}` : t.setProfileEmoji}
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+          <ProfileEmojiPicker
+            value={profileEmojiDraft}
+            locale={state.settings.language}
+            showLabel={false}
+            onChange={setProfileEmojiDraft}
+            t={t}
+          />
+          <DialogFooter className="flex-row justify-end gap-2">
+            <Button variant="outline" onClick={() => setProfileForEmoji(null)}>
+              {t.cancel}
+            </Button>
+            <Button onClick={() => void handleEmojiSubmit()}>{t.save}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

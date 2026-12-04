@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
-from starpatch.domain.models import AppStatus, ThemeMode
+from starpatch.domain.models import AppStatus, ColorScheme, ThemeMode
 from starpatch.platform.macos import MacOSPlatformAdapter
 
 
@@ -30,7 +30,9 @@ class PlatformAdapter(Protocol):
 
     def uses_custom_traffic_lights(self) -> bool: ...
 
-    def set_window_appearance(self, window: Any, theme: ThemeMode) -> None: ...
+    def set_window_appearance(
+        self, window: Any, theme: ThemeMode, color_scheme: ColorScheme = "rosepine"
+    ) -> None: ...
 
     def zoom_window(self, window: Any) -> None: ...
 

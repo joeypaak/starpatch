@@ -90,13 +90,25 @@ def test_profiles_store_protects_vanilla_and_supports_crud(tmp_path: Path) -> No
     with pytest.raises(ValueError):
         store.set_mod_enabled(VANILLA_PROFILE_ID, "SomeMod", True)
 
-    updated, created = store.create("Co-op Farm")
+    updated, created = store.create("Co-op Farm", emoji="🌾")
     assert updated.active_profile_id == created.id
+    assert created.emoji == "🌾"
     store.set_mod_enabled(created.id, "ContentPatcher", True)
 
     dup_data, dup_profile = store.duplicate(created.id)
     assert dup_profile.enabled_mod_ids == ["ContentPatcher"]
+    assert dup_profile.emoji == "🌾"
     assert dup_data.active_profile_id == dup_profile.id
+
+    # Set and clear emoji on both user profiles and built-in Vanilla
+    after_vanilla_emoji = store.set_emoji(VANILLA_PROFILE_ID, "⭐")
+    vanilla_profile = next(p for p in after_vanilla_emoji.profiles if p.id == VANILLA_PROFILE_ID)
+    assert vanilla_profile.emoji == "⭐"
+    assert store.load().vanilla_emoji == "⭐"
+
+    after_clear = store.set_emoji(created.id, "   ")
+    cleared_profile = next(p for p in after_clear.profiles if p.id == created.id)
+    assert cleared_profile.emoji is None
 
     after_delete = store.delete(dup_profile.id)
     assert all(p.id != dup_profile.id for p in after_delete.profiles)
@@ -104,13 +116,28 @@ def test_profiles_store_protects_vanilla_and_supports_crud(tmp_path: Path) -> No
 
 def test_settings_store_persists_theme_language_and_menu_bar(tmp_path: Path) -> None:
     store = SettingsStore(tmp_path / "settings.json")
-    assert store.load().theme == "system"
+    initial = store.load()
+    assert initial.theme == "system"
+    assert initial.color_scheme == "rosepine"
 
-    saved = store.update(theme="dark", language="ko", show_in_menu_bar=True)
+    saved = store.update(
+        theme="dark", color_scheme="everforest", language="ko", show_in_menu_bar=True
+    )
     assert saved.theme == "dark"
+    assert saved.color_scheme == "everforest"
     assert saved.language == "ko"
     assert saved.show_in_menu_bar is True
     assert store.load() == saved
+
+    # Legacy settings.json without color_scheme defaults to rosepine.
+    legacy_path = tmp_path / "legacy-settings.json"
+    legacy_path.write_text(
+        json.dumps({"schema_version": 1, "theme": "light", "language": "en"}),
+        encoding="utf-8",
+    )
+    legacy_loaded = SettingsStore(legacy_path).load()
+    assert legacy_loaded.color_scheme == "rosepine"
+    assert legacy_loaded.theme == "light"
 
 
 def test_profile_order_persists_including_vanilla_without_changing_selection(

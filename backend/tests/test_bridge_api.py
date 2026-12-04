@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from starpatch.bridge import ApiBridge, EventEmitter
-from starpatch.domain.models import AppStatus, ThemeMode
+from starpatch.domain.models import AppStatus, ColorScheme, ThemeMode
 from starpatch.platform.macos import MacOSPlatformAdapter
 
 
@@ -38,7 +38,9 @@ class _FailingPlatform:
     def uses_custom_traffic_lights(self) -> bool:
         return False
 
-    def set_window_appearance(self, window: object, theme: ThemeMode) -> None:
+    def set_window_appearance(
+        self, window: object, theme: ThemeMode, color_scheme: ColorScheme = "rosepine"
+    ) -> None:
         return None
 
     def zoom_window(self, window: object) -> None:
@@ -102,16 +104,24 @@ def test_get_app_state_and_settings_update(tmp_path: Path) -> None:
     initial = bridge.get_app_state()
     assert initial["ok"] is True
     assert initial["data"]["settings"]["theme"] == "system"
+    assert initial["data"]["settings"]["color_scheme"] == "rosepine"
     assert initial["data"]["profiles"][0]["id"] == "vanilla"
 
-    updated = bridge.update_settings({"theme": "dark", "language": "ko"})
+    updated = bridge.update_settings({"theme": "dark", "color_scheme": "gruvbox", "language": "ko"})
     assert updated["ok"] is True
     assert updated["data"]["settings"]["theme"] == "dark"
+    assert updated["data"]["settings"]["color_scheme"] == "gruvbox"
     assert updated["data"]["settings"]["language"] == "ko"
 
-    created = bridge.create_profile("Expanded")
+    created = bridge.create_profile("Expanded", "🌾")
     assert created["ok"] is True
-    assert any(p["name"] == "Expanded" for p in created["data"]["profiles"])
+    expanded = next(p for p in created["data"]["profiles"] if p["name"] == "Expanded")
+    assert expanded["emoji"] == "🌾"
+
+    emoji_updated = bridge.set_profile_emoji("vanilla", "⭐")
+    assert emoji_updated["ok"] is True
+    vanilla = next(p for p in emoji_updated["data"]["profiles"] if p["id"] == "vanilla")
+    assert vanilla["emoji"] == "⭐"
 
 
 def test_get_app_status_returns_error_envelope_on_failure(tmp_path: Path) -> None:

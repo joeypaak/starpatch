@@ -17,8 +17,8 @@
     ├── src/
     │   ├── api/          # Sole IPC boundary (swaps pywebview -> Tauri later)
     │   ├── store/        # Zustand state stores
-    │   ├── components/   # shadcn/ui components under ui/ + shared wrappers
-    │   ├── pages/        # MainPage, ModsProfilesPage, SystemPage, SettingsPage
+    │   ├── components/   # shadcn/ui components under ui/ + shared wrappers (incl. PlayDrawer)
+    │   ├── pages/        # ModsProfilesPage, SystemPage, SettingsPage, MainPage (in PlayDrawer)
     │   ├── i18n.ts       # Lightweight EN / KO interface strings
     │   └── App.tsx
     └── package.json
@@ -56,7 +56,7 @@ All persistent state lives under `~/Library/Application Support/Starpatch/`:
 
 ```text
 Starpatch/
-├── settings.json    # schema_version, game_dir_override, include_smapi_builtins, theme, language, show_in_menu_bar
+├── settings.json    # schema_version, game_dir_override, include_smapi_builtins, theme, color_scheme, language, show_in_menu_bar
 ├── profiles.json    # schema_version, active_profile_id, user profiles (Vanilla is built-in)
 ├── library/         # Master copy of imported top-level mod packs
 └── staging/         # Rebuilt with symlinks strictly at Launch time, passed to SMAPI --mods-path

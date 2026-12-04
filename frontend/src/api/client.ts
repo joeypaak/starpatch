@@ -12,6 +12,7 @@ export type {
   AppState,
   AppStatus,
   BackendEvent,
+  ColorScheme,
   GameInstallSource,
   GameState,
   ImportConflict,
@@ -39,12 +40,16 @@ export function selectProfile(profileId: string): Promise<AppState> {
   return invokeCommand<AppState>("select_profile", profileId);
 }
 
-export function createProfile(name: string): Promise<AppState> {
-  return invokeCommand<AppState>("create_profile", name);
+export function createProfile(name: string, emoji?: string | null): Promise<AppState> {
+  return invokeCommand<AppState>("create_profile", name, emoji ?? null);
 }
 
 export function renameProfile(profileId: string, name: string): Promise<AppState> {
   return invokeCommand<AppState>("rename_profile", profileId, name);
+}
+
+export function setProfileEmoji(profileId: string, emoji: string | null): Promise<AppState> {
+  return invokeCommand<AppState>("set_profile_emoji", profileId, emoji);
 }
 
 export function reorderProfiles(profileIds: string[]): Promise<AppState> {

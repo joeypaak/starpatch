@@ -12,8 +12,10 @@ import {
   windowClose,
   windowMinimize,
   windowToggleZoom,
+  type ColorScheme,
   type ThemeMode,
 } from "@/api/client";
+import { PlayDrawer } from "@/components/PlayDrawer";
 import { ProfileSelect } from "@/components/ProfileSelect";
 import { TrafficLights } from "@/components/TrafficLights";
 import { Button } from "@/components/ui/button";
@@ -30,7 +32,7 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { SystemPage } from "@/pages/SystemPage";
 import { useAppStore, type NavTab } from "@/store/appStore";
 
-const NAV_TABS: readonly NavTab[] = ["main", "mods", "system", "settings"];
+const NAV_TABS: readonly NavTab[] = ["mods", "system", "settings"];
 
 function isAboutWindowMode(): boolean {
   if (typeof window === "undefined") return false;
@@ -47,13 +49,23 @@ export function App() {
 function MainAppShell() {
   const store = useAppStore();
   const isDraggingFiles = useFileDrag();
-  const { state, activeTab, loading, launching, installingSmapi, smapiProgress, pendingConflicts, error } =
-    store;
+  const {
+    state,
+    activeTab,
+    playDrawerOpen,
+    loading,
+    launching,
+    installingSmapi,
+    smapiProgress,
+    pendingConflicts,
+    error,
+  } = store;
 
   const theme: ThemeMode = state?.settings.theme ?? "system";
+  const colorScheme: ColorScheme = state?.settings.color_scheme ?? "rosepine";
   const t = getMessages(state?.settings.language ?? "en");
 
-  useSyncTheme(theme);
+  useSyncTheme(theme, colorScheme);
 
   useEffect(() => {
     void store.loadState();
@@ -89,6 +101,7 @@ function MainAppShell() {
             ]
           : [];
         if (paths.length > 0) {
+          useAppStore.getState().setPlayDrawerOpen(false);
           useAppStore.getState().setActiveTab("mods");
           void useAppStore
             .getState()
@@ -126,10 +139,12 @@ function MainAppShell() {
     (!activeProfile.is_builtin && !state.status.smapi_installed);
 
   const handleLaunch = async () => {
+    store.setPlayDrawerOpen(true);
     const res = await store.launch();
     if (!res.ok && res.error) {
       toast.error(res.error);
       if (res.code === "SMAPI_NOT_INSTALLED" || res.code === "GAME_NOT_FOUND") {
+        store.setPlayDrawerOpen(false);
         store.setActiveTab("system");
       }
     }
@@ -255,20 +270,6 @@ function MainAppShell() {
 
         {state && activeProfile && (
           <>
-            <TabsContent value="main" className="h-full overflow-hidden">
-              <MainPage
-                state={state}
-                activeProfile={activeProfile}
-                launching={launching}
-                installingSmapi={installingSmapi}
-                t={t}
-                onSelectProfile={(id) => void store.selectProfile(id)}
-                onLaunch={() => void handleLaunch()}
-                onNavigate={(tab) => store.setActiveTab(tab)}
-                onInstallSmapi={() => void handleInstallSmapi()}
-              />
-            </TabsContent>
-
             <TabsContent value="mods" className="h-full overflow-hidden">
               <ModsProfilesPage
                 state={state}
@@ -277,8 +278,9 @@ function MainAppShell() {
                 isDraggingFiles={isDraggingFiles}
                 t={t}
                 onSelectProfile={(id) => void store.selectProfile(id)}
-                onCreateProfile={(name) => store.createProfile(name)}
+                onCreateProfile={(name, emoji) => store.createProfile(name, emoji)}
                 onRenameProfile={(id, name) => store.renameProfile(id, name)}
+                onSetProfileEmoji={(id, emoji) => store.setProfileEmoji(id, emoji)}
                 onReorderProfiles={(ids) => store.reorderProfiles(ids)}
                 onDuplicateProfile={(id) => store.duplicateProfile(id)}
                 onDeleteProfile={(id) => store.deleteProfile(id)}
@@ -334,15 +336,8 @@ function MainAppShell() {
         <div className="relative px-3">
           <TabsList
             variant="line"
-            className="grid h-20 w-full grid-cols-4 gap-0 rounded-none bg-transparent pt-2 pb-3 group-data-horizontal/tabs:h-20"
+            className="grid h-20 w-full grid-cols-3 gap-0 rounded-none bg-transparent pt-2 pb-3 group-data-horizontal/tabs:h-20"
           >
-            <TabsTrigger
-              value="main"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-muted/50 data-active:text-foreground data-active:[&_svg]:text-primary"
-            >
-              <PlayIcon className="size-[22px]" />
-              <span>{t.navMain}</span>
-            </TabsTrigger>
             <TabsTrigger
               value="mods"
               className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-muted/50 data-active:text-foreground data-active:[&_svg]:text-primary"
@@ -376,13 +371,36 @@ function MainAppShell() {
               style={{
                 transform: `translateX(${Math.max(0, NAV_TABS.indexOf(activeTab)) * 100}%)`,
               }}
-              className="flex h-full w-1/4 justify-center will-change-transform transition-transform duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+              className="flex h-full w-1/3 justify-center will-change-transform transition-transform duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
             >
               <span className="h-full w-9 rounded-full bg-primary" />
             </div>
           </div>
         </div>
       </nav>
+
+      {state && activeProfile && (
+        <PlayDrawer
+          open={playDrawerOpen}
+          onOpenChange={(nextOpen) => store.setPlayDrawerOpen(nextOpen)}
+          isRunning={isRunning}
+          t={t}
+        >
+          <MainPage
+            state={state}
+            activeProfile={activeProfile}
+            launching={launching}
+            installingSmapi={installingSmapi}
+            t={t}
+            onLaunch={() => void handleLaunch()}
+            onNavigate={(tab) => {
+              store.setActiveTab(tab);
+              store.setPlayDrawerOpen(false);
+            }}
+            onInstallSmapi={() => void handleInstallSmapi()}
+          />
+        </PlayDrawer>
+      )}
 
       <Toaster position="bottom-center" theme={theme} richColors />
     </Tabs>

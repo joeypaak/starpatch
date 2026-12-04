@@ -74,3 +74,27 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 - **Context:** Profiles must support left/right reordering without conflicting with profile selection, action menus, or native mod file drops.
 - **Decision:** Compose dnd-kit sortable pointer/keyboard behavior with shadcn drag-handle buttons. Persist an additive `profile_order` ID list in `profiles.json`, including Vanilla, and validate exact permutations through `reorder_profiles`.
 - **Consequences:** Existing v1 files load without migration; Vanilla's position can change without persisting mutable built-in profile data. Sorting previews immediately, rolls back on save failure, and leaves active selection and mod membership unchanged.
+
+---
+
+## 007 — Official color schemes (`Rosé Pine`, `Everforest`, `Gruvbox`) with `Rosé Pine` default
+
+- **Date:** 2026-12-04
+- **Status:** Accepted
+- **Context:** Users want recognizable, well-balanced community color schemes (**Rosé Pine**, **Everforest**, and **Gruvbox**) with **Rosé Pine** as the default, while preserving macOS `System` / `Light` / `Dark` appearance syncing and backward compatibility with existing `settings.json` files.
+- **Decision:** Keep `theme` (`"system" | "light" | "dark"`) as the light/dark appearance mode and add an orthogonal `color_scheme` field (`"rosepine" | "everforest" | "gruvbox"`, default `"rosepine"`) to `Settings`. Map each scheme's official Light and Dark palettes directly to Tailwind/shadcn CSS tokens in `frontend/src/index.css` via `html[data-theme="<scheme>"]` combined with `.dark` (Rosé Pine Dawn / Main, Everforest Light Medium / Dark Medium, Gruvbox Light / Dark), and sync the corresponding `NSWindow` background color in `platform/macos.py`.
+- **Consequences:**
+  - Existing v1 `settings.json` files without `color_scheme` load cleanly with `"rosepine"` and require no schema migration.
+  - Every color scheme supports `System`, `Light`, and `Dark` modes across both the main window and the About window without visual flashes or mismatched native window chrome.
+
+---
+
+## 008 — Offline full-Unicode emoji picker (`frimousse` + `emojibase-data`)
+
+- **Date:** 2026-12-04
+- **Status:** Accepted
+- **Context:** Users want to assign any macOS-supported emoji to profiles without allowing arbitrary text input or relying on macOS-only `orderFrontCharacterPalette` / `WKWebView` responder workarounds.
+- **Decision:** Add the shadcn-compatible `frimousse` emoji picker component (`frontend/src/components/ui/emoji-picker.tsx`) backed by a custom offline resolver (`frontend/src/lib/emojiData.ts`) that lazily imports bundled `emojibase-data` (`en` and `ko`) with zero CDN requests.
+- **Consequences:**
+  - All standard Unicode emojis are searchable and rendered in macOS's native Apple Color Emoji font, with zero network dependency and no free-text input bypass.
+  - Emoji datasets are dynamically code-split per locale and remain completely portable across the future Tauri + Rust / Windows / Linux migration.

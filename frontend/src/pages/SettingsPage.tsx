@@ -1,5 +1,5 @@
 import { InfoIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
-import type { LanguageCode, Settings, ThemeMode } from "@/api/client";
+import type { ColorScheme, LanguageCode, Settings, ThemeMode } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Messages } from "@/i18n";
@@ -17,6 +18,41 @@ const LANGUAGE_LABELS: Record<LanguageCode, string> = {
   en: "English",
   ko: "한국어",
 };
+
+const COLOR_SCHEME_OPTIONS: readonly {
+  id: ColorScheme;
+  swatches: readonly [string, string, string];
+}[] = [
+  { id: "rosepine", swatches: ["#191724", "#ebbcba", "#31748f"] },
+  { id: "everforest", swatches: ["#2d353b", "#a7c080", "#dbbc7f"] },
+  { id: "gruvbox", swatches: ["#282828", "#fe8019", "#fabd2f"] },
+];
+
+function getColorSchemeLabel(scheme: ColorScheme, t: Messages): string {
+  switch (scheme) {
+    case "everforest":
+      return t.colorSchemeEverforest;
+    case "gruvbox":
+      return t.colorSchemeGruvbox;
+    case "rosepine":
+    default:
+      return t.colorSchemeRosepine;
+  }
+}
+
+function ColorSwatch({ colors }: { colors: readonly [string, string, string] }) {
+  return (
+    <span className="inline-flex items-center -space-x-1" aria-hidden="true">
+      {colors.map((hex) => (
+        <span
+          key={hex}
+          className="size-2.5 rounded-full ring-1 ring-border"
+          style={{ backgroundColor: hex }}
+        />
+      ))}
+    </span>
+  );
+}
 
 export function SettingsPage({
   settings,
@@ -34,12 +70,57 @@ export function SettingsPage({
   return (
     <ScrollArea className="h-full w-full">
       <div className="w-full max-w-full space-y-5 px-5 py-5">
-        {/* Theme */}
+        {/* Appearance */}
         <section className="space-y-2">
           <h2 className="px-1 text-xs font-medium text-muted-foreground">
             {t.settingsAppearance}
           </h2>
           <div className="overflow-hidden rounded-xl border bg-card">
+            <div className="flex items-center justify-between gap-4 px-4 py-4">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-sm font-medium">{t.settingsColorScheme}</p>
+                <p className="text-xs text-muted-foreground">{t.settingsColorSchemeDesc}</p>
+              </div>
+              <Select
+                value={settings.color_scheme}
+                onValueChange={(val) => {
+                  if (val === "rosepine" || val === "everforest" || val === "gruvbox") {
+                    onUpdateSettings({ color_scheme: val });
+                  }
+                }}
+              >
+                <SelectTrigger
+                  size="default"
+                  aria-label={t.settingsColorScheme}
+                  className="w-[164px] bg-card"
+                >
+                  <SelectValue>
+                    {(() => {
+                      const activeOption =
+                        COLOR_SCHEME_OPTIONS.find((opt) => opt.id === settings.color_scheme) ??
+                        COLOR_SCHEME_OPTIONS[0];
+                      return (
+                        <span className="inline-flex items-center gap-2">
+                          <ColorSwatch colors={activeOption.swatches} />
+                          <span>{getColorSchemeLabel(activeOption.id, t)}</span>
+                        </span>
+                      );
+                    })()}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" alignItemWithTrigger={false}>
+                  {COLOR_SCHEME_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.id} value={opt.id}>
+                      <span className="inline-flex items-center gap-2">
+                        <ColorSwatch colors={opt.swatches} />
+                        <span>{getColorSchemeLabel(opt.id, t)}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator />
             <div className="flex items-center justify-between gap-4 px-4 py-4">
               <div className="min-w-0 space-y-0.5">
                 <p className="text-sm font-medium">{t.settingsTheme}</p>

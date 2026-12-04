@@ -19,6 +19,7 @@ import {
   resetGameDir,
   revealPath,
   selectProfile,
+  setProfileEmoji,
   toggleMod,
   updateSettings,
   type AppState,
@@ -28,7 +29,7 @@ import {
   type Settings,
 } from "../api/client";
 
-export type NavTab = "main" | "mods" | "system" | "settings";
+export type NavTab = "mods" | "system" | "settings";
 
 export interface SmapiProgress {
   message: string;
@@ -38,6 +39,7 @@ export interface SmapiProgress {
 interface AppStoreState {
   state: AppState | null;
   activeTab: NavTab;
+  playDrawerOpen: boolean;
   loading: boolean;
   launching: boolean;
   installingSmapi: boolean;
@@ -46,12 +48,14 @@ interface AppStoreState {
   error: { code: string; message: string } | null;
 
   setActiveTab: (tab: NavTab) => void;
+  setPlayDrawerOpen: (open: boolean) => void;
   setSmapiProgress: (progress: SmapiProgress | null) => void;
   clearPendingConflicts: () => void;
   loadState: () => Promise<AppState | null>;
   selectProfile: (profileId: string) => Promise<boolean>;
-  createProfile: (name: string) => Promise<boolean>;
+  createProfile: (name: string, emoji?: string | null) => Promise<boolean>;
   renameProfile: (profileId: string, name: string) => Promise<boolean>;
+  setProfileEmoji: (profileId: string, emoji: string | null) => Promise<boolean>;
   reorderProfiles: (profileIds: string[]) => Promise<{ ok: boolean; code?: string; error?: string }>;
   duplicateProfile: (profileId: string) => Promise<boolean>;
   deleteProfile: (profileId: string) => Promise<boolean>;
@@ -82,7 +86,8 @@ function toError(err: unknown): { code: string; message: string } {
 
 export const useAppStore = create<AppStoreState>((set, get) => ({
   state: null,
-  activeTab: "main",
+  activeTab: "mods",
+  playDrawerOpen: false,
   loading: false,
   launching: false,
   installingSmapi: false,
@@ -91,6 +96,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   error: null,
 
   setActiveTab: (tab) => set({ activeTab: tab }),
+  setPlayDrawerOpen: (open) => set({ playDrawerOpen: open }),
   setSmapiProgress: (progress) => set({ smapiProgress: progress }),
   clearPendingConflicts: () => set({ pendingConflicts: [] }),
 
@@ -117,9 +123,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }
   },
 
-  createProfile: async (name) => {
+  createProfile: async (name, emoji) => {
     try {
-      const next = await createProfile(name);
+      const next = await createProfile(name, emoji);
       set({ state: next, error: null });
       return true;
     } catch {
@@ -130,6 +136,16 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   renameProfile: async (profileId, name) => {
     try {
       const next = await renameProfile(profileId, name);
+      set({ state: next, error: null });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  setProfileEmoji: async (profileId, emoji) => {
+    try {
+      const next = await setProfileEmoji(profileId, emoji);
       set({ state: next, error: null });
       return true;
     } catch {

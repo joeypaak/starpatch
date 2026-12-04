@@ -23,6 +23,7 @@ import {
   GripVerticalIcon,
   PencilIcon,
   PlusIcon,
+  SmilePlusIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
@@ -111,6 +112,7 @@ export function ProfileStrip({
   onReorderProfiles,
   onCreateProfile,
   onRenameProfile,
+  onEditEmoji,
   onDuplicateProfile,
   onDeleteProfile,
 }: {
@@ -121,6 +123,7 @@ export function ProfileStrip({
   onReorderProfiles: (profileIds: string[]) => Promise<{ ok: boolean; code?: string; error?: string }>;
   onCreateProfile: () => void;
   onRenameProfile: (profile: Profile) => void;
+  onEditEmoji?: (profile: Profile) => void;
   onDuplicateProfile: (id: string) => Promise<boolean>;
   onDeleteProfile: (profile: Profile) => void;
 }) {
@@ -234,6 +237,11 @@ export function ProfileStrip({
                       disabled={saving}
                       className="group/pill inline-flex h-full items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                     >
+                      {profile.emoji && (
+                        <span aria-hidden="true" className="shrink-0 leading-none">
+                          {profile.emoji}
+                        </span>
+                      )}
                       <span className="max-w-[130px] truncate">{profile.name}</span>
                       <span className="text-xs opacity-70 tabular-nums">
                         {profile.is_builtin ? "·" : profile.enabled_mod_ids.length}
@@ -250,6 +258,12 @@ export function ProfileStrip({
                         <PencilIcon className="size-4" />
                         {t.renameProfile}
                       </DropdownMenuItem>
+                      {onEditEmoji && (
+                        <DropdownMenuItem onClick={() => onEditEmoji(profile)}>
+                          <SmilePlusIcon className="size-4" />
+                          {t.setProfileEmoji}
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         onClick={async () => {
                           if (await onDuplicateProfile(profile.id)) {

@@ -19,11 +19,17 @@ from pathlib import Path
 from typing import Any
 
 from starpatch import __version__
-from starpatch.domain.models import AppStatus, GameInstallSource, ThemeMode
+from starpatch.domain.models import AppStatus, ColorScheme, GameInstallSource, ThemeMode
 
 GAME_BINARIES = ("StardewModdingAPI", "StardewValley-original", "StardewValley")
 SMAPI_RELEASES_API = "https://api.github.com/repos/Pathoschild/SMAPI/releases/latest"
 MODERN_MACOS_SDK_MAJOR = 26
+
+_WINDOW_BACKGROUND_RGB: dict[ColorScheme, dict[str, tuple[int, int, int]]] = {
+    "rosepine": {"light": (0xFA, 0xF4, 0xED), "dark": (0x19, 0x17, 0x24)},
+    "everforest": {"light": (0xF4, 0xF0, 0xD9), "dark": (0x2D, 0x35, 0x3B)},
+    "gruvbox": {"light": (0xF2, 0xE5, 0xBC), "dark": (0x28, 0x28, 0x28)},
+}
 
 
 def _detect_executable_sdk_major(executable: Path | None = None) -> int | None:
@@ -362,7 +368,9 @@ class MacOSPlatformAdapter:
                 use_custom_traffic_lights=use_custom,
             )
 
-    def set_window_appearance(self, window: Any, theme: ThemeMode) -> None:
+    def set_window_appearance(
+        self, window: Any, theme: ThemeMode, color_scheme: ColorScheme = "rosepine"
+    ) -> None:
         """Sync NSWindow appearance (traffic lights & native dialogs) with user theme."""
         ns_window = getattr(window, "native", None)
         if ns_window is None:
@@ -373,16 +381,20 @@ class MacOSPlatformAdapter:
         except Exception:
             return
 
+        palette = _WINDOW_BACKGROUND_RGB.get(color_scheme, _WINDOW_BACKGROUND_RGB["rosepine"])
+
         def _apply() -> None:
             if theme == "light":
                 appearance = AppKit.NSAppearance.appearanceNamed_(AppKit.NSAppearanceNameAqua)
+                r, g, b = palette["light"]
                 bg = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(
-                    0xFA / 255.0, 0xF9 / 255.0, 0xF6 / 255.0, 1.0
+                    r / 255.0, g / 255.0, b / 255.0, 1.0
                 )
             elif theme == "dark":
                 appearance = AppKit.NSAppearance.appearanceNamed_(AppKit.NSAppearanceNameDarkAqua)
+                r, g, b = palette["dark"]
                 bg = AppKit.NSColor.colorWithSRGBRed_green_blue_alpha_(
-                    0x0F / 255.0, 0x13 / 255.0, 0x1D / 255.0, 1.0
+                    r / 255.0, g / 255.0, b / 255.0, 1.0
                 )
             else:
                 appearance = None

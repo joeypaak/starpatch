@@ -65,12 +65,20 @@ class ApiBridge:
     def _sync_native_chrome(self) -> None:
         settings = self._settings_store.load()
         if self._window is not None:
-            self._platform.set_window_appearance(self._window, settings.theme)
+            self._platform.set_window_appearance(
+                self._window, settings.theme, settings.color_scheme
+            )
         if self._about_window is not None:
-            self._platform.set_window_appearance(self._about_window, settings.theme)
+            self._platform.set_window_appearance(
+                self._about_window, settings.theme, settings.color_scheme
+            )
             self._about_events.emit(
                 "settings_updated",
-                {"theme": settings.theme, "language": settings.language},
+                {
+                    "theme": settings.theme,
+                    "color_scheme": settings.color_scheme,
+                    "language": settings.language,
+                },
             )
 
         profiles_data = self._profiles_store.load()
@@ -159,9 +167,9 @@ class ApiBridge:
         except Exception as exc:
             return err_response("INTERNAL_ERROR", str(exc))
 
-    def create_profile(self, name: str) -> dict[str, Any]:
+    def create_profile(self, name: str, emoji: str | None = None) -> dict[str, Any]:
         try:
-            self._profiles_store.create(name)
+            self._profiles_store.create(name, emoji=emoji)
             self._sync_native_chrome()
             return ok_response(self._build_state())
         except ValueError as exc:
@@ -172,6 +180,16 @@ class ApiBridge:
     def rename_profile(self, profile_id: str, name: str) -> dict[str, Any]:
         try:
             self._profiles_store.rename(profile_id, name)
+            self._sync_native_chrome()
+            return ok_response(self._build_state())
+        except ValueError as exc:
+            return err_response("PROFILE_ERROR", str(exc))
+        except Exception as exc:
+            return err_response("INTERNAL_ERROR", str(exc))
+
+    def set_profile_emoji(self, profile_id: str, emoji: str | None) -> dict[str, Any]:
+        try:
+            self._profiles_store.set_emoji(profile_id, emoji)
             self._sync_native_chrome()
             return ok_response(self._build_state())
         except ValueError as exc:
@@ -503,6 +521,7 @@ class ApiBridge:
             allowed_keys = {
                 "include_smapi_builtins",
                 "theme",
+                "color_scheme",
                 "language",
                 "show_in_menu_bar",
                 "game_dir_override",
@@ -550,7 +569,7 @@ class ApiBridge:
                 about_win.events.shown.wait(timeout=5.0)
             self._platform.configure_native_window(about_win)
             settings = self._settings_store.load()
-            self._platform.set_window_appearance(about_win, settings.theme)
+            self._platform.set_window_appearance(about_win, settings.theme, settings.color_scheme)
             about_win.show()
             return ok_response({"opened": True, "reused": False})
         except Exception as exc:

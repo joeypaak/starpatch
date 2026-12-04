@@ -3,10 +3,8 @@ import {
   DownloadIcon,
   FolderSearchIcon,
   PlayIcon,
-  SparklesIcon,
 } from "lucide-react";
 import type { AppState, Profile } from "@/api/client";
-import { ProfileSelect } from "@/components/ProfileSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SpinningText } from "@/components/ui/spinning-text";
@@ -26,7 +24,6 @@ export function MainPage({
   launching,
   installingSmapi,
   t,
-  onSelectProfile,
   onLaunch,
   onNavigate,
   onInstallSmapi,
@@ -36,7 +33,6 @@ export function MainPage({
   launching: boolean;
   installingSmapi: boolean;
   t: Messages;
-  onSelectProfile: (profileId: string) => void;
   onLaunch: () => void;
   onNavigate: (tab: NavTab) => void;
   onInstallSmapi: () => void;
@@ -48,28 +44,21 @@ export function MainPage({
   const needsSmapi = !isVanilla && state.status.game_found && !state.status.smapi_installed;
   const playDisabled = isRunning || launching || needsGame || needsSmapi;
 
-  const subtitle = isVanilla
-    ? t.profileVanillaDesc
-    : activeProfile.enabled_mod_ids.length > 0
-      ? t.modsEnabled(activeProfile.enabled_mod_ids.length)
-      : t.noModsEnabled;
-
   return (
     <div className="flex h-full flex-col items-center overflow-y-auto px-6 py-8">
       <div className="my-auto flex w-full max-w-[340px] shrink-0 flex-col items-center gap-6 text-center">
-        <div className="flex w-full min-w-0 flex-col items-center gap-3">
-          <div className="flex size-14 items-center justify-center rounded-2xl border border-starlight/30 bg-starlight/12 shadow-[0_2px_10px_rgba(207,138,30,0.12)]">
-            <SparklesIcon className="size-6 text-starlight" />
-          </div>
-          <div className="w-full min-w-0 space-y-1">
-            <h2
-              className="truncate text-lg font-semibold tracking-tight"
-              title={activeProfile.name}
-            >
-              {activeProfile.name}
-            </h2>
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
-          </div>
+        <div
+          data-slot="active-profile-indicator"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3.5 py-1 text-xs font-medium text-foreground"
+        >
+          {activeProfile.emoji && (
+            <span aria-hidden="true" className="shrink-0 text-sm leading-none">
+              {activeProfile.emoji}
+            </span>
+          )}
+          <span className="truncate" title={activeProfile.name}>
+            {activeProfile.name}
+          </span>
         </div>
 
         <div className="relative flex size-48 shrink-0 items-center justify-center">
@@ -109,19 +98,6 @@ export function MainPage({
               ))}
             </div>
           )}
-        </div>
-
-        <div className="w-full space-y-2 text-left">
-          <p className="px-0.5 text-xs font-medium text-muted-foreground">{t.profile}</p>
-          <ProfileSelect
-            profiles={state.profiles}
-            activeProfileId={state.active_profile_id}
-            onSelect={onSelectProfile}
-            t={t}
-            size="default"
-            className="h-11 w-full"
-            ariaLabel="Main profile switcher"
-          />
         </div>
 
         {isRunning && <p className="text-sm text-muted-foreground">{t.gameRunningHint}</p>}
