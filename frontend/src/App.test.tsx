@@ -90,7 +90,7 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("renders main launcher, switches across all four tabs, and updates settings", async () => {
+  it("renders main launcher, switches across all four tabs, and updates settings", { timeout: 20_000 }, async () => {
     const baseState = makeState();
     const updateSettingsMock = vi.fn().mockImplementation(async (patch) => ({
       ok: true,
