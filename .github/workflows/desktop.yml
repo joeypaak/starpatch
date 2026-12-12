@@ -72,7 +72,7 @@ jobs:
         run: |
           cd src-tauri/target/release
           test -x starpatch
-          lipo -verify_arch "$ARCH" starpatch
+          lipo starpatch -verify_arch "$ARCH"
           archive="starpatch-macos-$ARCH.zip"
           zip -j "$archive" starpatch
           shasum -a 256 "$archive" > "$archive.sha256"
