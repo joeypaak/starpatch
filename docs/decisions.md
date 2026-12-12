@@ -127,3 +127,10 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 - **Status** Accepted
 - **Decision** Use the Makefile on native Apple Silicon and Intel runners. Keep build jobs read-only. Only a Tauri prerelease tag matching the Cargo base version and pointing to a commit on `migration/tauri-rust` can create a draft prerelease, using a separate job with contents write access and no source checkout.
 - **Consequences** The release job verifies and uploads the same archives produced by the build matrix. Publication stays manual while app bundling, Developer ID signing and notarization remain deferred.
+
+## 013 — macOS disk images and layered app icons
+
+- **Date** 2026-12-12
+- **Status** Accepted. Supersedes the ZIP delivery format in 012.
+- **Decision** Use Tauri’s app and DMG bundlers with an ad-hoc signature. Xcode 26 or later compiles the layered Icon Composer source into a Liquid Glass asset catalog and a legacy ICNS fallback. macOS supplies the corner mask. The PNG preview serves as the runtime icon.
+- **Consequences** Each architecture ships a disk image and SHA-256 checksum. Gatekeeper may require per-app approval until Developer ID signing and notarization are available.

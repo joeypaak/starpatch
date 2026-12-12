@@ -1,27 +1,69 @@
-# starpatch ✦
+<p align="center">
+  <img src="src-tauri/icons/icon.png" width="128" height="128" alt="Starpatch starfruit icon">
+</p>
 
-Starpatch is a project for managing Stardew Valley mods.
+# Starpatch
 
-## Development on macOS
+Starpatch is a macOS mod manager for Stardew Valley. Keep one library of mods, choose which ones each profile uses, and launch vanilla or modded games from the same window.
 
-Install Rust with rustfmt and Clippy, Xcode Command Line Tools, Node.js and npm. From the repository root run `make install`, then `make dev`. The Tauri CLI starts Vite on port 1420 and builds the Rust desktop host.
+- Import mod folders and ZIP, 7z, RAR or tar.gz archives by dragging them onto the window.
+- Find missing dependencies and enable those already in your library.
+- Detect Steam and GOG installations, choose a custom game folder, or install SMAPI from the System tab.
+- Switch between English and Korean, choose a color scheme, and optionally launch from the menu bar.
 
-- `make test` runs Rust and React tests.
-- `make lint` checks Rust formatting, Clippy and TypeScript.
-- `make build` builds the standalone release executable at `src-tauri/target/release/starpatch`. Packaging and signing are deferred.
+Profiles share game saves and mod configuration files. Starpatch copies imports into its own library and builds a temporary set of links when you launch a modded profile. Your profiles, settings and library live in `~/Library/Application Support/Starpatch/`.
 
-Starpatch reads and writes the existing v1 files under `~/Library/Application Support/Starpatch/`. Close earlier versions before opening this one. See [architecture](docs/architecture.md) for the storage layout and [v1 behavior](docs/specs/v1.md) for import and launch details.
+## Install on macOS
 
-## GitHub Actions
+1. Open **Apple menu → About This Mac**. If you see an Apple M-series chip, choose `starpatch-macos-arm64.dmg`. For an Intel processor, choose `starpatch-macos-x86_64.dmg`.
+2. Download the matching DMG and its `.sha256` file from [Starpatch Releases](https://github.com/joeypaak/starpatch/releases). For preview builds, look for a release marked **Pre-release**.
+3. In Terminal, check the download. For Intel, replace `arm64` with `x86_64` in the command below.
 
-[Desktop CI and delivery](.github/workflows/desktop.yml) runs on pull requests, pushes to `migration/tauri-rust`, and pushed tags matching `v*-tauri.*`. You can also run it manually from Actions once the workflow is on the default branch.
+   ```sh
+   cd ~/Downloads
+   shasum -a 256 -c starpatch-macos-arm64.dmg.sha256
+   ```
 
-Each run installs locked dependencies, lints, tests and builds on Apple Silicon and Intel macOS runners. The Actions artifacts contain a ZIP of the standalone executable and a SHA-256 checksum for each architecture. They expire after 14 days.
+4. When the check prints `OK`, open the DMG, drag **Starpatch** into **Applications**, and eject the disk image.
+5. Open **Starpatch** from Applications. On the first launch, check **System** for your game folder. SMAPI is required for modded profiles.
 
-### Prepare a Tauri prerelease
+### If macOS blocks the first launch
 
-1. Commit the changes on `migration/tauri-rust` and push with `git push -u origin migration/tauri-rust`.
-2. Use the Cargo version and a positive sequence number. For version `0.1.0`, run `git tag -a v0.1.0-tauri.1 migration/tauri-rust -m "Starpatch Tauri preview 1"` and `git push origin v0.1.0-tauri.1`. Increment the sequence for each preview.
-3. After both architecture builds pass, review and publish the draft prerelease under GitHub Releases.
+Preview builds use an ad-hoc signature. They lack an Apple Developer ID signature and Apple notarization, so macOS may say it cannot verify the developer. Only proceed if you trust the source and the checksum matches.
 
-The release job uses the repository's built-in GitHub token with write access to contents. No personal access token is needed. The executables have no Developer ID signature or Apple notarization. To check an Apple Silicon download, put both files in one directory and run `shasum -a 256 -c starpatch-macos-arm64.zip.sha256`. Use `x86_64` for Intel.
+1. Try opening Starpatch from Applications and dismiss the warning.
+2. Open **System Settings → Privacy & Security**. Scroll to **Security** and find the message about Starpatch.
+3. Click **Open Anyway**, authenticate if prompted, then confirm **Open**. macOS saves this exception for the app.
+
+If the button is missing, try opening the app again and return to Privacy & Security. If macOS reports malware or a damaged app, stop and check the download. See [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445).
+
+## Development
+
+Starpatch uses Tauri 2, Rust, React and TypeScript. Install Node.js 24 with npm, stable Rust with rustfmt and Clippy, and Xcode 26 or later with its command line tools. Select the full Xcode installation in Xcode’s Locations settings.
+
+| Command | Purpose |
+| --- | --- |
+| `make install` | Install locked frontend and Rust dependencies |
+| `make dev` | Start Vite on port 1420 and open the Tauri window |
+| `make test` | Run Rust and frontend tests |
+| `make lint` | Check formatting, Clippy and TypeScript |
+| `make build` | Build the standalone release executable |
+| `make dmg` | Build the app and disk image under `src-tauri/target/release/bundle/` |
+
+The [starfruit SVG](src-tauri/icons/Starpatch.icon/Assets/Starfruit.svg) recreates the supplied Stardew Valley sprite one square at a time. Open [Starpatch.icon](src-tauri/icons/Starpatch.icon) in Apple Icon Composer to edit the Liquid Glass appearance. Stardew Valley and the original starfruit artwork are by ConcernedApe.
+
+See the [architecture](docs/architecture.md) and [v1 specification](docs/specs/v1.md) for implementation details.
+
+## Preview releases
+
+[GitHub Actions](.github/workflows/desktop.yml) checks pull requests and pushes to `migration/tauri-rust`. Each macOS runner builds a DMG and SHA-256 file for its architecture. Workflow artifacts expire after 14 days.
+
+Push the migration branch first. Tag a commit on that branch with `v<Cargo version>-tauri.<sequence>`, using a new positive sequence number for each preview. For example, for version 0.1.0 and sequence 5:
+
+```sh
+git push -u origin migration/tauri-rust
+git tag -a v0.1.0-tauri.5 migration/tauri-rust -m "Starpatch Tauri preview 5"
+git push origin v0.1.0-tauri.5
+```
+
+After both builds pass, the release job verifies the downloads and creates a draft prerelease using the built-in GitHub token. Review the notes and assets under **Releases** before publishing.

@@ -40,6 +40,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Select Xcode for Icon Composer
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          test -x "$xcode/Contents/Developer/usr/bin/actool"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
       - name: Set up stable Rust
         run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt
@@ -64,22 +69,25 @@ jobs:
         run: make lint
       - name: Run Rust and frontend tests
         run: make test
-      - name: Build Tauri executable
-        run: make build
-      - name: Archive executable and generate checksum
+      - name: Build macOS app and DMG
+        run: make dmg
+      - name: Verify app, icon catalog and disk image
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          cd src-tauri/target/release
-          test -x starpatch
-          lipo starpatch -verify_arch "$ARCH"
-          archive="starpatch-macos-$ARCH.zip"
-          zip -j "$archive" starpatch
-          shasum -a 256 "$archive" > "$archive.sha256"
+          cd src-tauri/target/release/bundle
+          app=macos/Starpatch.app
+          lipo "$app/Contents/MacOS/starpatch" -verify_arch "$ARCH"
+          codesign --verify --deep --strict "$app"
+          test -s "$app/Contents/Resources/Assets.car"
+          image="starpatch-macos-$ARCH.dmg"
+          mv dmg/*.dmg "$image"
+          hdiutil verify "$image"
+          shasum -a 256 "$image" > "$image.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: starpatch-macos-${{ matrix.arch }}
-          path: src-tauri/target/release/starpatch-macos-${{ matrix.arch }}.zip*
+          path: src-tauri/target/release/bundle/starpatch-macos-${{ matrix.arch }}.dmg*
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
@@ -98,13 +106,13 @@ jobs:
           pattern: starpatch-macos-*
           merge-multiple: true
           path: dist
-      - name: Verify both archives
+      - name: Verify both disk images
         working-directory: dist
-        run: sha256sum --check starpatch-macos-{arm64,x86_64}.zip.sha256
+        run: sha256sum --check starpatch-macos-{arm64,x86_64}.dmg.sha256
       - name: Create draft with verified build artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --prerelease --generate-notes --title "Starpatch $GITHUB_REF_NAME" \
-            dist/*.zip dist/*.zip.sha256
+            dist/*.dmg dist/*.dmg.sha256

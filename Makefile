@@ -1,4 +1,4 @@
-.PHONY: install dev test lint build
+.PHONY: install dev test lint build dmg
 
 TAURI := frontend/node_modules/.bin/tauri
 MANIFEST := src-tauri/Cargo.toml
@@ -21,3 +21,6 @@ lint:
 
 build:
 	$(TAURI) build --no-bundle
+
+dmg:
+	$(TAURI) build --bundles app,dmg

@@ -8,6 +8,7 @@
 - **All tests:** `make test`
 - **Lint & typecheck:** `make lint`
 - **Production desktop build:** `make build`
+- **macOS app and disk image:** `make dmg`
 - **Single backend test:** `cargo test --manifest-path src-tauri/Cargo.toml <name>`
 - **Single frontend test:** `npm --prefix frontend test -- <file>`
 
