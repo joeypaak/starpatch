@@ -4,6 +4,7 @@
 
 ```text
 ├── Makefile              # Canonical dev / test / lint / build entrypoints
+├── src-tauri/            # Tauri 2 + Rust preview on macOS
 ├── backend/              # Python 3.12+ (uv) + pywebview + Pydantic
 │   ├── pyproject.toml
 │   ├── src/starpatch/
@@ -15,7 +16,7 @@
 └── frontend/             # React + TypeScript + Vite + Tailwind CSS + shadcn/ui (npm)
     ├── components.json   # shadcn/ui (base-nova / @base-ui/react)
     ├── src/
-    │   ├── api/          # Sole IPC boundary (swaps pywebview -> Tauri later)
+    │   ├── api/          # Sole IPC boundary for pywebview and Tauri
     │   ├── store/        # Zustand state stores
     │   ├── components/   # shadcn/ui components under ui/ + shared wrappers (incl. PlayDrawer)
     │   ├── pages/        # ModsProfilesPage, SystemPage, SettingsPage, MainPage (in PlayDrawer)
@@ -45,7 +46,8 @@
   - `types.ts` mirrors backend Pydantic DTOs and error shapes.
   - `transport.ts` is the **only** file that reads `window.pywebview.api` (and listens for `starpatch:event`).
   - `client.ts` exposes typed async functions (e.g., `getAppStatus()`) to Zustand stores and components.
-- **Tauri + Rust migration path:** When migrating after v1 stabilizes, replace `backend/` with `src-tauri/` implementing the exact same command names, event names, and JSON file schemas, and swap `frontend/src/api/transport.ts` from `window.pywebview.api` to `@tauri-apps/api/core` `invoke()` + `@tauri-apps/api/event` `listen()`. React components, stores, and existing user data files stay untouched.
+- **Rust preview** — `transport.ts` detects Tauri and uses `invoke` and `listen`. The registered commands are `get_app_status`, `get_app_state` and `window_toggle_zoom`. Profile selection passes an optional ID to the state query. The preview has no event producers yet.
+- **Rust modules** — `src-tauri/src/main.rs` runs filesystem queries on a blocking worker. `platform.rs` handles macOS paths and game detection. `state.rs` reads v1 JSON and reconstructs Vanilla. `library.rs` scans manifests and checks dependencies. Game state stays idle and the default mod import count stays zero until launch and import are ported.
 - **UI library contract:** `shadcn/ui` (`base-nova`, backed by `@base-ui/react` + `lucide-react`) under `frontend/src/components/ui/`, paired with `sonner`, `zustand`, and `react-virtuoso` for virtualized mod lists.
 - **Native mod drops:** `main.py` binds pywebview's document drop event to emit `files_dropped` with native full paths; the app imports those paths through the existing API/store flow. `useFileDrag` only prevents browser navigation and tracks visual drag feedback, letting drops bubble to the native listener. React never derives paths from `File.name` or starts a second import from the DOM drop event.
 - **Development reloads:** Vite hot-reloads frontend changes only. After changing Python code or adding bridge commands, stop and restart `make dev` to load the new backend; refreshing the webview is not enough. Profile reordering reports a missing command with an explicit restart instruction, and other save failures include the backend error.

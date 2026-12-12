@@ -29,3 +29,13 @@ lint:
 
 build:
 	npm --prefix frontend run build
+
+.PHONY: tauri-dev tauri-build tauri-test
+tauri-dev:
+	frontend/node_modules/.bin/tauri dev
+
+tauri-build:
+	frontend/node_modules/.bin/tauri build --no-bundle
+
+tauri-test:
+	cargo test --manifest-path src-tauri/Cargo.toml

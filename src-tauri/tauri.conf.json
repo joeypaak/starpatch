@@ -1,0 +1,19 @@
+{
+  "productName": "Starpatch",
+  "identifier": "app.starpatch.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../frontend/dist"
+  },
+  "app": {
+    "windows": [{ "title": "Starpatch · Rust preview", "width": 620, "height": 740 }],
+    "security": {
+      "capabilities": [
+        { "identifier": "main", "windows": ["main"], "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"] }
+      ]
+    }
+  },
+  "bundle": { "active": false }
+}

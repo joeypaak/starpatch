@@ -1,10 +1,6 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { ApiResponse, BackendEvent } from "./types";
-
-/**
- * Sole IPC transport adapter for the frontend.
- * When migrating to Tauri + Rust, swap this module to `@tauri-apps/api/core` invoke()
- * and `@tauri-apps/api/event` listen() without touching React components or stores.
- */
 
 type BridgeMethods = Record<string, (...args: unknown[]) => Promise<unknown>>;
 
@@ -58,14 +54,47 @@ async function waitForBridge(): Promise<BridgeMethods> {
   });
 }
 
-export async function invokeCommand<T>(command: string, ...args: unknown[]): Promise<T> {
+async function callPython(command: string, args: unknown[]) {
   const api = await waitForBridge();
   const fn = api[command];
   if (typeof fn !== "function") {
     throw new BridgeError("UNKNOWN_COMMAND", `Backend command not found: ${command}`);
   }
 
-  const response = (await fn(...args)) as ApiResponse<T>;
+  return fn(...args);
+}
+
+// Preview selections last until the webview reloads. Never write profiles.json.
+let selected: string | undefined;
+
+async function callTauri(command: string, args: unknown[]) {
+  try {
+    switch (command) {
+      case "get_app_status":
+      case "window_toggle_zoom":
+        return await invoke(command);
+      case "get_app_state":
+        return await invoke(command, { selected: selected ?? null });
+      case "select_profile": {
+        const result = await invoke<ApiResponse<unknown>>("get_app_state", { selected: args[0] });
+        if (result.ok) selected = String(args[0]);
+        return result;
+      }
+      default:
+        throw new BridgeError(
+          "NOT_MIGRATED",
+          `${command} is unavailable in the read-only Rust preview. Use make dev for full functionality.`,
+        );
+    }
+  } catch (error) {
+    if (error instanceof BridgeError) throw error;
+    throw new BridgeError("IPC_FAILED", String(error));
+  }
+}
+
+export async function invokeCommand<T>(command: string, ...args: unknown[]): Promise<T> {
+  const call = isTauri() ? callTauri : callPython;
+  const response = (await call(command, args)) as ApiResponse<T>;
   if (!response || typeof response.ok !== "boolean") {
     throw new BridgeError("INVALID_RESPONSE", `Malformed response from command: ${command}`);
   }
@@ -78,6 +107,16 @@ export async function invokeCommand<T>(command: string, ...args: unknown[]): Pro
 export function subscribeBackendEvents(
   listener: (event: BackendEvent) => void,
 ): () => void {
+  if (isTauri()) {
+    let active = true;
+    const ready = listen<BackendEvent>("starpatch:event", ({ payload }) => {
+      if (active) listener(payload);
+    }).catch((error) => console.error("Backend event subscription failed", error));
+    return () => {
+      active = false;
+      void ready.then((stop) => stop?.());
+    };
+  }
   const handler = (raw: Event) => {
     const detail = (raw as CustomEvent<BackendEvent>).detail;
     if (detail && typeof detail.type === "string") {

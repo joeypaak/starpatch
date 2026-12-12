@@ -98,3 +98,10 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 - **Consequences:**
   - All standard Unicode emojis are searchable and rendered in macOS's native Apple Color Emoji font, with zero network dependency and no free-text input bypass.
   - Emoji datasets are dynamically code-split per locale and remain completely portable across the future Tauri + Rust / Windows / Linux migration.
+
+## 009 — Introduce Tauri 2 alongside pywebview
+
+- **Date** 2026-12-12
+- **Status** Accepted for migration
+- **Decision** Keep Python as the default host during the port. The opt-in Rust host reads v1 data in place and keeps profile selection in the webview session. Both hosts use the existing response envelope and the same React client.
+- **Consequences** Users can inspect their actual library without migrating files or running two backends in one process. The transport rejects unported actions with `NOT_MIGRATED`. Add persistence parity tests before enabling writes to shared data.
