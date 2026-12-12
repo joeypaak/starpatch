@@ -1,0 +1,110 @@
+name: Desktop CI and delivery
+
+on:
+  pull_request:
+  push:
+    branches: [migration/tauri-rust]
+    tags: ['v*-tauri.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: Check and build macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Set up stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+      - name: Verify migration prerelease tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml | jq -er '.packages[] | select(.name == "starpatch") | .version')
+          prefix="v$version-tauri."
+          sequence="${GITHUB_REF_NAME#"$prefix"}"
+          if [[ "$sequence" == "$GITHUB_REF_NAME" || ! "$sequence" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Expected tag ${prefix}<positive integer>"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/migration/tauri-rust; then
+            echo "::error::Tag must point to a commit on migration/tauri-rust"
+            exit 1
+          fi
+      - name: Install locked dependencies
+        run: make install
+      - name: Lint and typecheck
+        run: make lint
+      - name: Run Rust and frontend tests
+        run: make test
+      - name: Build Tauri executable
+        run: make build
+      - name: Archive executable and generate checksum
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          cd src-tauri/target/release
+          test -x starpatch
+          lipo -verify_arch "$ARCH" starpatch
+          archive="starpatch-macos-$ARCH.zip"
+          zip -j "$archive" starpatch
+          shasum -a 256 "$archive" > "$archive.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: starpatch-macos-${{ matrix.arch }}
+          path: src-tauri/target/release/starpatch-macos-${{ matrix.arch }}.zip*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: Draft GitHub prerelease
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: starpatch-macos-*
+          merge-multiple: true
+          path: dist
+      - name: Verify both archives
+        working-directory: dist
+        run: sha256sum --check starpatch-macos-{arm64,x86_64}.zip.sha256
+      - name: Create draft with verified build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --draft --prerelease --generate-notes --title "Starpatch $GITHUB_REF_NAME" \
+            dist/*.zip dist/*.zip.sha256

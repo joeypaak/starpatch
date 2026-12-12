@@ -423,8 +423,8 @@ export function ModsProfilesPage({
                 >
                   <div
                     className={cn(
-                      "flex items-center gap-3.5 px-4 py-3.5 transition-colors duration-200 hover:bg-muted/30",
-                      isExpanded && "bg-muted/20",
+                      "flex items-center gap-3.5 px-4 py-3.5 transition-colors duration-200 hover:bg-accent/55",
+                      isExpanded && "bg-accent/35",
                     )}
                   >
                     <Switch

@@ -58,7 +58,7 @@ export function ProfileSelect({
       </SelectTrigger>
       <SelectContent align="start" alignItemWithTrigger={false}>
         {profiles.map((profile) => (
-          <SelectItem key={profile.id} value={profile.id}>
+          <SelectItem key={profile.id} value={profile.id} indicatorStyle="circle">
             {profile.emoji && (
               <span aria-hidden="true" className="shrink-0 leading-none">
                 {profile.emoji}
@@ -67,7 +67,12 @@ export function ProfileSelect({
             <span className="min-w-0 flex-1 truncate font-medium" title={profile.name}>
               {profile.name}
             </span>
-            <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+            <span className={cn(
+              "shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] leading-none font-medium tabular-nums",
+              profile.id === activeProfileId
+                ? "border-current/25 bg-card text-card-foreground"
+                : "border-border/80 text-muted-foreground",
+            )}>
               {profile.is_builtin ? t.profileBuiltin : `${profile.enabled_mod_ids.length}`}
             </span>
           </SelectItem>

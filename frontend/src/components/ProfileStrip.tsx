@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   closestCenter,
   DndContext,
@@ -79,10 +79,10 @@ function SortableProfilePill({
         transition,
       }}
       className={cn(
-        "relative flex h-9 shrink-0 items-center rounded-full border pr-1 pl-1",
+        "relative flex h-9 shrink-0 items-center rounded-full border pr-1 pl-1 transition-colors has-[[data-slot=dropdown-menu-trigger]:focus-visible]:ring-2 has-[[data-slot=dropdown-menu-trigger]:focus-visible]:ring-ring",
         selected
-          ? "border-primary/45 bg-primary/14 text-foreground"
-          : "border-border bg-card text-muted-foreground",
+          ? "border-primary/45 bg-primary/14 text-foreground hover:bg-primary/22"
+          : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:bg-accent/70 hover:text-foreground",
         isDragging && "z-10 shadow-md ring-2 ring-primary/30",
       )}
     >
@@ -129,6 +129,8 @@ export function ProfileStrip({
 }) {
   const [openMenuProfileId, setOpenMenuProfileId] = useState<string | null>(null);
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollFade, setScrollFade] = useState({ left: false, right: false });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -140,6 +142,31 @@ export function ProfileStrip({
       (a, b) => (order.get(a.id) ?? profiles.length) - (order.get(b.id) ?? profiles.length),
     );
   }, [profiles, pendingOrder]);
+  const updateScrollFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setScrollFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right },
+    );
+  }, []);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateScrollFade();
+    const observer = new ResizeObserver(updateScrollFade);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [orderedProfiles, updateScrollFade]);
+  const scrollMask =
+    scrollFade.left && scrollFade.right
+      ? "linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent)"
+      : scrollFade.left
+        ? "linear-gradient(to right, transparent, black 28px)"
+        : scrollFade.right
+          ? "linear-gradient(to right, black calc(100% - 28px), transparent)"
+          : undefined;
   const saving = pendingOrder !== null;
   const profileName = (id: string | number) =>
     profiles.find((profile) => profile.id === id)?.name ?? String(id);
@@ -198,10 +225,17 @@ export function ProfileStrip({
     >
       <div className="flex shrink-0 items-center gap-2">
         <div
+          ref={scrollRef}
           role="list"
           aria-label={t.profileOrder}
           aria-busy={saving}
-          className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1"
+          onScroll={updateScrollFade}
+          style={
+            scrollMask
+              ? { maskImage: scrollMask, WebkitMaskImage: scrollMask }
+              : undefined
+          }
+          className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-0.5 py-1"
         >
           <SortableContext
             items={orderedProfiles.map((profile) => profile.id)}
@@ -235,7 +269,7 @@ export function ProfileStrip({
                     <DropdownMenuTrigger
                       title={profile.name}
                       disabled={saving}
-                      className="group/pill inline-flex h-full items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                      className="group/pill inline-flex h-full items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[13px] font-medium outline-none disabled:opacity-50"
                     >
                       {profile.emoji && (
                         <span aria-hidden="true" className="shrink-0 leading-none">

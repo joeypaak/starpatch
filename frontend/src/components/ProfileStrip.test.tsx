@@ -207,4 +207,42 @@ describe("ProfileStrip", () => {
     expect(profileOrder()).toEqual(["vanilla", "modded", "farm"]);
     expect(screen.getByRole("button", { name: "Reorder Vanilla" })).toBeEnabled();
   });
+
+  it("applies the focus ring to the outer pill instead of the inner trigger", () => {
+    renderStrip();
+    const trigger = screen.getByTitle("Modded");
+    const pill = trigger.closest<HTMLElement>("[data-profile-id='modded']")!;
+
+    expect(trigger.className).not.toContain("focus-visible:ring");
+    expect(pill.className).toContain("has-[[data-slot=dropdown-menu-trigger]:focus-visible]:ring-2");
+  });
+
+  it("fades the left and right edges of the strip only when overflowing", () => {
+    renderStrip();
+    const list = screen.getByRole("list", { name: "Profile order" });
+
+    let scrollLeft = 0;
+    Object.defineProperties(list, {
+      clientWidth: { configurable: true, get: () => 200 },
+      scrollWidth: { configurable: true, get: () => 400 },
+      scrollLeft: {
+        configurable: true,
+        get: () => scrollLeft,
+        set: (v: number) => { scrollLeft = v; },
+      },
+    });
+
+    fireEvent.scroll(list);
+    expect(list.style.maskImage).toBe("linear-gradient(to right, black calc(100% - 28px), transparent)");
+
+    scrollLeft = 60;
+    fireEvent.scroll(list);
+    expect(list.style.maskImage).toBe(
+      "linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent)",
+    );
+
+    scrollLeft = 200;
+    fireEvent.scroll(list);
+    expect(list.style.maskImage).toBe("linear-gradient(to right, transparent, black 28px)");
+  });
 });

@@ -60,8 +60,9 @@ pub fn window(app: &AppHandle, cmd: &str) -> Result<Value> {
         }
         "open_about_window" => {
             let reused = if let Some(win) = app.get_webview_window("about") {
-                win.show()?;
-                win.set_focus()?;
+                if win.is_visible()? {
+                    win.set_focus()?;
+                }
                 true
             } else {
                 WebviewWindowBuilder::new(
@@ -70,7 +71,9 @@ pub fn window(app: &AppHandle, cmd: &str) -> Result<Value> {
                     WebviewUrl::App("index.html?window=about".into()),
                 )
                 .title("About Starpatch")
-                .inner_size(360., 440.)
+                .inner_size(360., 380.)
+                .visible(false)
+                .focused(false)
                 .resizable(false)
                 .minimizable(false)
                 .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -80,6 +83,13 @@ pub fn window(app: &AppHandle, cmd: &str) -> Result<Value> {
                 false
             };
             json!({"opened":true,"reused":reused})
+        }
+        "show_about_window" => {
+            if let Some(win) = app.get_webview_window("about") {
+                win.show()?;
+                win.set_focus()?;
+            }
+            json!({"shown":true})
         }
         "close_about_window" => {
             if let Some(win) = app.get_webview_window("about") {
@@ -144,4 +154,31 @@ pub fn refresh_play(app: &AppHandle, state: &Value) {
     };
     let _ = play.set_text(label);
     let _ = play.set_enabled(!running);
+}
+
+// Overlay windows have different traffic-light insets across macOS versions.
+// Measure the native close button in window points, matching CSS pixels at 1x zoom.
+#[tauri::command]
+pub async fn titlebar_height(window: tauri::WebviewWindow) -> Result<Value, String> {
+    use objc2_app_kit::{NSWindow, NSWindowButton};
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    window
+        .clone()
+        .run_on_main_thread(move || {
+            let Ok(ptr) = window.ns_window() else { return };
+            // SAFETY: Tauri owns this NSWindow. Borrow it only on the main thread
+            // while the webview handle is alive, and send back just a number.
+            let Some(native) = (unsafe { ptr.cast::<NSWindow>().as_ref() }) else {
+                return;
+            };
+            if let Some(close) = native.standardWindowButton(NSWindowButton::CloseButton) {
+                let frame = close.convertRect_toView(close.bounds(), None);
+                let center = native.frame().size.height - frame.origin.y - frame.size.height / 2.;
+                if (10.0..=32.0).contains(&center) {
+                    let _ = tx.try_send(2. * center);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(json!({"ok":true,"data":rx.recv().await.unwrap_or(28.)}))
 }

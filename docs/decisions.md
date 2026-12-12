@@ -112,3 +112,18 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 - **Status** Accepted. Supersedes 002 and 009.
 - **Decision** Replace the Python host and the read-only preview with one Rust implementation. Preserve v1 data paths, JSON field names, response envelopes, and frontend command names. Use Tauri for IPC, dialogs, window management, native drops, menu bar and theme. Use macOS bsdtar, curl and open through the platform adapter.
 - **Consequences** Existing libraries and profiles work in place. Stable folder IDs avoid rewriting every profile on replacement. Other operating systems need platform adapters. The default development, test, lint and release commands require Rust and Node.
+
+## 011 — Size overlay titlebars from AppKit
+
+- **Date** 2026-12-12
+- **Status** Accepted
+- **Context** A fixed header height left the main and About titles below the macOS traffic lights.
+- **Decision** Measure the native close button in window coordinates on the main thread. Each webview uses twice the distance from the top to the button center as its titlebar height, with a 28-point fallback. About starts hidden and requests only status and settings before its first visible layout.
+- **Consequences** Both windows keep native controls and themed text. The AppKit pointer stays inside the Rust desktop adapter. Nord extends decision 007 with a Snow Storm light variant and a Polar Night dark variant, with contrast adjustments for text and actions.
+
+## 012 — Deliver tested macOS executables through GitHub Actions
+
+- **Date** 2026-12-12
+- **Status** Accepted
+- **Decision** Use the Makefile on native Apple Silicon and Intel runners. Keep build jobs read-only. Only a Tauri prerelease tag matching the Cargo base version and pointing to a commit on `migration/tauri-rust` can create a draft prerelease, using a separate job with contents write access and no source checkout.
+- **Consequences** The release job verifies and uploads the same archives produced by the build matrix. Publication stays manual while app bundling, Developer ID signing and notarization remain deferred.

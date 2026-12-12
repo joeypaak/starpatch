@@ -17,7 +17,7 @@ Starpatch uses Tauri 2 on macOS. The CLI starts Vite for development and embeds 
 
 React, Zustand and react-virtuoso use the typed functions in `frontend/src/api/client.ts`. Only `transport.ts` imports Tauri APIs. It calls `invoke(command, { args })` with positional arguments and unwraps `{ok: true, data}` or throws a `BridgeError` for `{ok: false, error: {code, message}}`. The JSON types live in `types.ts`.
 
-The transport listens for `starpatch:event` carrying `{type, payload}`. Rust emits installation progress, game exits, menu launch requests, settings changes and native drag events. Only `files_dropped` provides import paths. DOM drag handlers provide feedback and prevent browser navigation. Native traffic lights use the overlay titlebar and the React header reserves the drag region.
+The transport listens for `starpatch:event` carrying `{type, payload}`. Rust emits installation progress, game exits, menu launch requests, settings changes and native drag events. Only `files_dropped` provides import paths. DOM drag handlers provide feedback and prevent browser navigation. Native traffic lights use the overlay titlebar and the React header reserves the drag region. Each webview measures the native close button’s center in window coordinates before mounting. About starts hidden, loads only settings and detection status, then shows after layout to avoid a flash of the default theme.
 
 ## Data Layout (macOS)
 

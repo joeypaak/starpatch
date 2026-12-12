@@ -3,7 +3,8 @@ import { CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
   closeAboutWindow,
-  getAppState,
+  getAboutState,
+  showAboutWindow,
   subscribeBackendEvents,
   type AppState,
   type ColorScheme,
@@ -28,7 +29,8 @@ const PLATFORM_LABELS: Record<PlatformName, string> = {
 const RUNTIME_STACK = "Tauri · React · Rust";
 
 export function AboutWindow() {
-  const [state, setState] = useState<AppState | null>(null);
+  const [state, setState] = useState<Pick<AppState, "settings" | "status"> | null>(null);
+  const [ready, setReady] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>("system");
   const [colorScheme, setColorScheme] = useState<ColorScheme>("rosepine");
   const [language, setLanguage] = useState<LanguageCode>("en");
@@ -39,7 +41,7 @@ export function AboutWindow() {
 
   useEffect(() => {
     let active = true;
-    void getAppState()
+    void getAboutState()
       .then((loaded) => {
         if (!active) return;
         setState(loaded);
@@ -48,12 +50,22 @@ export function AboutWindow() {
         setLanguage(loaded.settings.language);
       })
       .catch(() => {
-        // Keep fallback metadata visible even if bridge call fails.
+        // Show fallback metadata if the settings file cannot be read.
+      })
+      .finally(() => {
+        if (active) setReady(true);
       });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    // A hidden WKWebView can throttle animation frames. Force layout before showing it.
+    document.documentElement.getBoundingClientRect();
+    void showAboutWindow().catch((error) => console.error("Could not show About", error));
+  }, [ready]);
 
   useEffect(() => {
     return subscribeBackendEvents((event) => {
@@ -66,7 +78,8 @@ export function AboutWindow() {
         if (
           nextScheme === "rosepine" ||
           nextScheme === "everforest" ||
-          nextScheme === "gruvbox"
+          nextScheme === "gruvbox" ||
+          nextScheme === "nord"
         ) {
           setColorScheme(nextScheme);
         }
@@ -90,7 +103,7 @@ export function AboutWindow() {
 
   const version = state?.status.app_version ?? "0.1.0";
   const platformLabel = state ? PLATFORM_LABELS[state.status.platform] : "macOS";
-  const useCustomTrafficLights = state?.status.use_custom_traffic_lights ?? true;
+  const useCustomTrafficLights = state?.status.use_custom_traffic_lights ?? false;
 
   const gameStatusLabel = !state
     ? t.checking
@@ -137,7 +150,7 @@ export function AboutWindow() {
             </div>
           </div>
         ) : (
-          <div className="flex h-[52px] items-center px-4" data-tauri-drag-region="">
+          <div className="native-titlebar flex items-center px-4" data-tauri-drag-region="">
             <div className="w-[74px] shrink-0" aria-hidden="true" />
             <span className="pointer-events-none flex-1 text-center text-xs font-medium text-muted-foreground">
               {t.aboutStarpatch}
@@ -164,10 +177,6 @@ export function AboutWindow() {
             </Badge>
             <span className="text-xs text-muted-foreground">{t.aboutSubtitle}</span>
           </div>
-
-          <p className="mt-3 max-w-[268px] text-xs leading-relaxed text-muted-foreground">
-            {t.aboutTagline}
-          </p>
         </div>
 
         {/* App & Environment Details */}

@@ -1,7 +1,7 @@
 export type PlatformName = "macos" | "windows" | "linux";
 export type GameInstallSource = "steam" | "gog" | "custom" | "none";
 export type ThemeMode = "system" | "light" | "dark";
-export type ColorScheme = "rosepine" | "everforest" | "gruvbox";
+export type ColorScheme = "rosepine" | "everforest" | "gruvbox" | "nord";
 export type LanguageCode = "en" | "ko";
 export type RevealPathKind = "game" | "library" | "staging" | "app_data" | "smapi_log";
 

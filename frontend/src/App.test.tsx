@@ -226,18 +226,19 @@ describe("App", () => {
     // Default color scheme is Rosé Pine
     expect(document.documentElement.dataset.theme).toBe("rosepine");
 
-    // Switch color scheme to Everforest and verify data-theme applies
-    fireEvent.click(screen.getByRole("combobox", { name: /color scheme/i }));
-    const everforestOption = await screen.findByRole("option", { name: /everforest/i });
-    fireEvent.pointerDown(everforestOption);
-    fireEvent.mouseDown(everforestOption);
-    fireEvent.pointerUp(everforestOption);
-    fireEvent.mouseUp(everforestOption);
-    fireEvent.click(everforestOption);
-    await waitFor(() => {
-      expect(updateSettingsMock).toHaveBeenCalledWith({ color_scheme: "everforest" });
-      expect(document.documentElement.dataset.theme).toBe("everforest");
-    });
+    for (const scheme of ["everforest", "nord"]) {
+      fireEvent.click(screen.getByRole("combobox", { name: /color scheme/i }));
+      const option = await screen.findByRole("option", { name: new RegExp(scheme, "i") });
+      fireEvent.pointerDown(option);
+      fireEvent.mouseDown(option);
+      fireEvent.pointerUp(option);
+      fireEvent.mouseUp(option);
+      fireEvent.click(option);
+      await waitFor(() => {
+        expect(updateSettingsMock).toHaveBeenCalledWith({ color_scheme: scheme });
+        expect(document.documentElement.dataset.theme).toBe(scheme);
+      });
+    }
 
     // Switch theme to dark and verify shadcn .dark class applies
     fireEvent.click(screen.getByRole("button", { name: /^dark$/i }));
@@ -690,10 +691,12 @@ describe("App", () => {
 
   it("renders the dedicated About window when launched with ?window=about", async () => {
     window.history.replaceState({}, "", "/?window=about");
+    const showAboutMock = vi.fn().mockResolvedValue({ ok: true, data: { shown: true } });
     const closeAboutMock = vi.fn().mockResolvedValue({ ok: true, data: { closed: true } });
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
+        show_about_window: showAboutMock,
+        get_about_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
         close_about_window: closeAboutMock,
       },
     };
@@ -704,6 +707,7 @@ describe("App", () => {
       </VirtuosoMockContext.Provider>,
     );
 
+    await waitFor(() => expect(showAboutMock).toHaveBeenCalledOnce());
     expect(await screen.findByText("v0.1.0")).toBeInTheDocument();
     expect(screen.getByText("Tauri · React · Rust")).toBeInTheDocument();
     expect(screen.getByText(/detected \(steam\)/i)).toBeInTheDocument();
@@ -717,14 +721,14 @@ describe("App", () => {
         new CustomEvent("starpatch:event", {
           detail: {
             type: "settings_updated",
-            payload: { theme: "dark", color_scheme: "gruvbox", language: "ko" },
+            payload: { theme: "dark", color_scheme: "nord", language: "ko" },
           },
         }),
       );
     });
     await waitFor(() => {
       expect(document.documentElement.classList.contains("dark")).toBe(true);
-      expect(document.documentElement.dataset.theme).toBe("gruvbox");
+      expect(document.documentElement.dataset.theme).toBe("nord");
       expect(screen.getByText("Starpatch 정보")).toBeInTheDocument();
     });
 

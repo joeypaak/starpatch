@@ -69,7 +69,10 @@ fn merge(data: &mut Value, patch: &Value) -> Fallible<()> {
     {
         let valid = match key.as_str() {
             "theme" => matches!(v.as_str(), Some("system" | "dark" | "light")),
-            "color_scheme" => matches!(v.as_str(), Some("rosepine" | "gruvbox" | "everforest")),
+            "color_scheme" => matches!(
+                v.as_str(),
+                Some("rosepine" | "gruvbox" | "everforest" | "nord")
+            ),
             "language" => matches!(v.as_str(), Some("en" | "ko")),
             "game_dir_override" => {
                 v.is_null() || v.as_str().is_some_and(|s| Path::new(s).is_absolute())

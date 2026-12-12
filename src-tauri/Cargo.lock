@@ -2933,6 +2933,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "json5",
+ "objc2-app-kit",
  "serde",
  "serde_json",
  "tauri",

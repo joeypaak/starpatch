@@ -43,6 +43,11 @@ fn dispatch(app: AppHandle, cmd: &str, args: Value, code: &mut &'static str) -> 
     };
     match cmd {
         "get_app_status" => return state::load(&home, true, None),
+        "get_about_state" => {
+            let settings = state::settings(&dir)?;
+            let status = platform::status(&home, settings["game_dir_override"].as_str());
+            return Ok(json!({"settings": settings, "status": status}));
+        }
         "get_app_state" => {}
         "select_profile"
         | "create_profile"
@@ -188,7 +193,7 @@ macro_rules! commands {
             }
         )*
         fn register(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-            builder.invoke_handler(tauri::generate_handler![$($name),*])
+            builder.invoke_handler(tauri::generate_handler![desktop::titlebar_height, $($name),*])
         }
     }
 }
@@ -219,6 +224,8 @@ commands!(
     window_minimize,
     window_toggle_zoom,
     open_about_window,
+    get_about_state,
+    show_about_window,
     close_about_window
 );
 

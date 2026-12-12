@@ -215,8 +215,7 @@ function MainAppShell() {
             </div>
           </div>
         ) : (
-          /* Native AppKit / Tauri Overlay mode: reserve 52px × 84px safe zone for OS traffic lights */
-          <div className="flex h-[52px] items-center px-5" data-tauri-drag-region="">
+          <div className="native-titlebar flex items-center px-5" data-tauri-drag-region="">
             <div className="w-[84px] shrink-0" aria-hidden="true" />
             <h1 className="pointer-events-none flex-1 text-center text-sm font-semibold tracking-[-0.01em] text-muted-foreground">
               starpatch <span className="text-starlight">✦</span>
@@ -346,21 +345,21 @@ function MainAppShell() {
           >
             <TabsTrigger
               value="mods"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-muted/50 data-active:text-foreground data-active:[&_svg]:text-primary"
+              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground data-active:[&_svg]:text-primary"
             >
               <LayersIcon className="size-[22px]" />
               <span>{t.navMods}</span>
             </TabsTrigger>
             <TabsTrigger
               value="system"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-muted/50 data-active:text-foreground data-active:[&_svg]:text-primary"
+              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground data-active:[&_svg]:text-primary"
             >
               <CpuIcon className="size-[22px]" />
               <span>{t.navSystem}</span>
             </TabsTrigger>
             <TabsTrigger
               value="settings"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-muted/50 data-active:text-foreground data-active:[&_svg]:text-primary"
+              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground data-active:[&_svg]:text-primary"
             >
               <SlidersHorizontalIcon className="size-[22px]" />
               <span>{t.navSettings}</span>

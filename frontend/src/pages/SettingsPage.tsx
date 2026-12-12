@@ -26,12 +26,15 @@ const COLOR_SCHEME_OPTIONS: readonly {
   { id: "rosepine", swatches: ["#191724", "#ebbcba", "#31748f"] },
   { id: "everforest", swatches: ["#2d353b", "#a7c080", "#dbbc7f"] },
   { id: "gruvbox", swatches: ["#282828", "#fe8019", "#fabd2f"] },
+  { id: "nord", swatches: ["#2e3440", "#88c0d0", "#a3be8c"] },
 ];
 
 function getColorSchemeLabel(scheme: ColorScheme, t: Messages): string {
   switch (scheme) {
     case "everforest":
       return t.colorSchemeEverforest;
+    case "nord":
+      return t.colorSchemeNord;
     case "gruvbox":
       return t.colorSchemeGruvbox;
     case "rosepine":
@@ -84,9 +87,8 @@ export function SettingsPage({
               <Select
                 value={settings.color_scheme}
                 onValueChange={(val) => {
-                  if (val === "rosepine" || val === "everforest" || val === "gruvbox") {
-                    onUpdateSettings({ color_scheme: val });
-                  }
+                  const option = COLOR_SCHEME_OPTIONS.find(({ id }) => id === val);
+                  if (option) onUpdateSettings({ color_scheme: option.id });
                 }}
               >
                 <SelectTrigger

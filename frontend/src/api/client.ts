@@ -136,6 +136,18 @@ export function windowToggleZoom(zoomOnly = false): Promise<{ toggled: boolean }
   return invokeCommand("window_toggle_zoom", zoomOnly);
 }
 
+export function getTitlebarHeight(): Promise<number> {
+  return invokeCommand("titlebar_height");
+}
+
+export function getAboutState(): Promise<Pick<AppState, "settings" | "status">> {
+  return invokeCommand("get_about_state");
+}
+
+export function showAboutWindow(): Promise<{ shown: boolean }> {
+  return invokeCommand("show_about_window");
+}
+
 export function openAboutWindow(): Promise<{ opened: boolean; reused: boolean }> {
   return invokeCommand("open_about_window");
 }

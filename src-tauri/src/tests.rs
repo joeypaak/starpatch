@@ -86,6 +86,8 @@ fn settings_are_validated_before_persistence() -> Result<()> {
     assert_eq!(saved["include_smapi_builtins"], true);
     assert!(state::update(dir, &json!({"theme":"unknown"})).is_err());
     assert_eq!(state::settings(dir)?, saved);
+    state::update(dir, &json!({"color_scheme":"nord"}))?;
+    assert_eq!(state::settings(dir)?["color_scheme"], "nord");
     Ok(())
 }
 
