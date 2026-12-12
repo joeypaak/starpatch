@@ -33,7 +33,7 @@ export function useFileDrag(): boolean {
     };
     const onDrop = (event: DragEvent) => {
       if (hasFiles(event)) event.preventDefault();
-      // Let this bubble to pywebview, which supplies the actual filesystem paths.
+      // Tauri supplies paths through the native window drop event.
       reset();
     };
 

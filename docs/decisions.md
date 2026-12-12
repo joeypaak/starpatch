@@ -105,3 +105,10 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 - **Status** Accepted for migration
 - **Decision** Keep Python as the default host during the port. The opt-in Rust host reads v1 data in place and keeps profile selection in the webview session. Both hosts use the existing response envelope and the same React client.
 - **Consequences** Users can inspect their actual library without migrating files or running two backends in one process. The transport rejects unported actions with `NOT_MIGRATED`. Add persistence parity tests before enabling writes to shared data.
+
+## 010 — Make Tauri 2 and Rust the sole desktop runtime
+
+- **Date** 2026-12-12
+- **Status** Accepted. Supersedes 002 and 009.
+- **Decision** Replace the Python host and the read-only preview with one Rust implementation. Preserve v1 data paths, JSON field names, response envelopes, and frontend command names. Use Tauri for IPC, dialogs, window management, native drops, menu bar and theme. Use macOS bsdtar, curl and open through the platform adapter.
+- **Consequences** Existing libraries and profiles work in place. Stable folder IDs avoid rewriting every profile on replacement. Other operating systems need platform adapters. The default development, test, lint and release commands require Rust and Node.

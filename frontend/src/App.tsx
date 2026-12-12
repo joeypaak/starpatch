@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   CpuIcon,
   LayersIcon,
@@ -48,7 +48,8 @@ export function App() {
 
 function MainAppShell() {
   const store = useAppStore();
-  const isDraggingFiles = useFileDrag();
+  const [nativeDrag, setNativeDrag] = useState(false);
+  const isDraggingFiles = useFileDrag() || nativeDrag;
   const {
     state,
     activeTab,
@@ -74,7 +75,11 @@ function MainAppShell() {
 
   useEffect(() => {
     return subscribeBackendEvents((event) => {
-      if (event.type === "smapi_install_progress") {
+      if (event.type === "launch_requested") {
+        void handleLaunch();
+      } else if (event.type === "files_entered" || event.type === "files_left") {
+        setNativeDrag(event.type === "files_entered");
+      } else if (event.type === "smapi_install_progress") {
         const message = String(event.payload.message ?? "");
         const percent =
           typeof event.payload.percent === "number" ? event.payload.percent : null;
@@ -91,6 +96,7 @@ function MainAppShell() {
           });
         }
       } else if (event.type === "files_dropped") {
+        setNativeDrag(false);
         const paths = Array.isArray(event.payload.paths)
           ? [
               ...new Set(
@@ -192,7 +198,7 @@ function MainAppShell() {
       {/* Blended macOS Titlebar + Persistent Profile Picker & Play Bar */}
       <header className="shrink-0 bg-background">
         {useCustomTrafficLights ? (
-          /* Frameless dev mode (pre-macOS-26 Python SDK): custom traffic lights + sibling drag strip */
+          /* Frameless window mode: custom traffic lights + sibling drag strip */
           <div className="flex h-11 items-center pl-5">
             <TrafficLights
               onClose={() => void windowClose()}
@@ -201,7 +207,7 @@ function MainAppShell() {
             />
             <div
               onDoubleClick={() => void windowToggleZoom(true)}
-              className="pywebview-drag-region flex h-full flex-1 items-center justify-center pr-[78px]"
+              data-tauri-drag-region="" className="flex h-full flex-1 items-center justify-center pr-[78px]"
             >
               <h1 className="pointer-events-none text-[13.5px] font-semibold tracking-[-0.01em] text-muted-foreground">
                 starpatch <span className="text-starlight">✦</span>

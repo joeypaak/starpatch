@@ -3,16 +3,17 @@ import { listen } from "@tauri-apps/api/event";
 import { expect, it, vi } from "vitest";
 import { getAppState, launchProfile, selectProfile, subscribeBackendEvents } from "./client";
 
-vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => true, invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
-it("keeps profile selection local and blocks launch in the Rust preview", async () => {
+it("passes profile selection and launch arguments to Rust", async () => {
   vi.mocked(invoke).mockResolvedValue({ ok: true, data: { active_profile_id: "farm" } });
   await selectProfile("farm");
   await expect(getAppState()).resolves.toEqual({ active_profile_id: "farm" });
-  expect(invoke).toHaveBeenLastCalledWith("get_app_state", { selected: "farm" });
-  await expect(launchProfile()).rejects.toMatchObject({ code: "NOT_MIGRATED" });
-  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(invoke).toHaveBeenCalledWith("select_profile", { args: ["farm"] });
+  expect(invoke).toHaveBeenLastCalledWith("get_app_state", { args: [] });
+  await launchProfile();
+  expect(invoke).toHaveBeenLastCalledWith("launch_profile", { args: [null] });
 });
 
 it("unsubscribes even if the component unmounts before listen resolves", async () => {

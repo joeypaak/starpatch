@@ -25,7 +25,7 @@ const PLATFORM_LABELS: Record<PlatformName, string> = {
   linux: "Linux",
 };
 
-const RUNTIME_STACK = "pywebview · React · Python";
+const RUNTIME_STACK = "Tauri · React · Rust";
 
 export function AboutWindow() {
   const [state, setState] = useState<AppState | null>(null);
@@ -130,7 +130,7 @@ export function AboutWindow() {
         {useCustomTrafficLights ? (
           <div className="flex h-11 items-center pl-4">
             <TrafficLights closeOnly onClose={() => void closeAboutWindow()} />
-            <div className="pywebview-drag-region flex h-full flex-1 items-center justify-center pr-[74px]">
+            <div data-tauri-drag-region="" className="flex h-full flex-1 items-center justify-center pr-[74px]">
               <span className="pointer-events-none text-xs font-medium text-muted-foreground">
                 {t.aboutStarpatch}
               </span>

@@ -1,41 +1,23 @@
 .PHONY: install dev test lint build
 
-VITE_PORT ?= 5173
-VITE_URL := http://127.0.0.1:$(VITE_PORT)
+TAURI := frontend/node_modules/.bin/tauri
+MANIFEST := src-tauri/Cargo.toml
 
 install:
-	uv sync --directory backend
-	npm --prefix frontend install
+	npm --prefix frontend ci
+	cargo fetch --locked --manifest-path $(MANIFEST)
 
 dev:
-	@set -e; \
-	npm --prefix frontend run dev -- --port $(VITE_PORT) --strictPort & \
-	VITE_PID=$$!; \
-	trap 'kill $$VITE_PID 2>/dev/null || true' EXIT INT TERM; \
-	for i in $$(seq 1 50); do \
-		curl -s $(VITE_URL) >/dev/null 2>&1 && break; \
-		sleep 0.2; \
-	done; \
-	STARPATCH_DEV_URL=$(VITE_URL) uv run --directory backend starpatch
+	$(TAURI) dev
 
 test:
-	uv run --directory backend pytest
+	cargo test --locked --manifest-path $(MANIFEST)
 	npm --prefix frontend test
 
 lint:
-	uv run --directory backend ruff check .
-	uv run --directory backend ruff format --check .
+	cargo fmt --manifest-path $(MANIFEST) -- --check
+	cargo clippy --locked --manifest-path $(MANIFEST) --all-targets -- -D warnings
 	npm --prefix frontend run typecheck
 
 build:
-	npm --prefix frontend run build
-
-.PHONY: tauri-dev tauri-build tauri-test
-tauri-dev:
-	frontend/node_modules/.bin/tauri dev
-
-tauri-build:
-	frontend/node_modules/.bin/tauri build --no-bundle
-
-tauri-test:
-	cargo test --manifest-path src-tauri/Cargo.toml
+	$(TAURI) build --no-bundle

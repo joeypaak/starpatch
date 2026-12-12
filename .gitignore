@@ -1,12 +1,8 @@
 # OS
 .DS_Store
 
-# Python
-backend/.venv/
-backend/.pytest_cache/
-backend/.ruff_cache/
-**/__pycache__/
-*.py[cod]
+# Local artifacts from earlier checkouts
+/backend/
 
 # Frontend
 frontend/node_modules/

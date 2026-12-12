@@ -1,3 +1,4 @@
+import "@/test/mockDesktop";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BridgeError, getAppStatus, subscribeBackendEvents, type AppStatus } from "./client";
 
@@ -18,12 +19,12 @@ const sampleStatus: AppStatus = {
 };
 
 afterEach(() => {
-  delete window.pywebview;
+  delete window.mockDesktop;
 });
 
 describe("api client", () => {
-  it("unwraps ok responses from pywebview bridge", async () => {
-    window.pywebview = {
+  it("unwraps ok responses from Tauri bridge", async () => {
+    window.mockDesktop = {
       api: {
         get_app_status: vi.fn().mockResolvedValue({ ok: true, data: sampleStatus }),
       },
@@ -33,7 +34,7 @@ describe("api client", () => {
   });
 
   it("throws BridgeError on backend error envelopes", async () => {
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_status: vi.fn().mockResolvedValue({
           ok: false,

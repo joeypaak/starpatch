@@ -1,3 +1,4 @@
+import "@/test/mockDesktop";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { toast } from "sonner";
@@ -72,7 +73,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.history.replaceState({}, "", "/");
-  delete window.pywebview;
+  delete window.mockDesktop;
   document.documentElement.classList.remove("dark");
   delete document.documentElement.dataset.theme;
   useAppStore.setState({
@@ -107,7 +108,7 @@ describe("App", () => {
       data: makeState({ active_profile_id: profileId }),
     }));
 
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
         update_settings: updateSettingsMock,
@@ -264,7 +265,7 @@ describe("App", () => {
       });
       const launchMock = vi.fn().mockResolvedValue({ ok: true, data: runningState });
       const t = getMessages(language);
-      window.pywebview = {
+      window.mockDesktop = {
         api: {
           get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
           launch_profile: launchMock,
@@ -340,7 +341,7 @@ describe("App", () => {
       });
       useAppStore.setState({ launching: reason === "launching" });
       const launchMock = vi.fn();
-      window.pywebview = {
+      window.mockDesktop = {
         api: {
           get_app_state: vi.fn().mockResolvedValue({ ok: true, data: disabledState }),
           launch_profile: launchMock,
@@ -377,7 +378,7 @@ describe("App", () => {
           state: makeState({ mods: [...baseState.mods, newMod] }),
         },
       });
-      window.pywebview = {
+      window.mockDesktop = {
         api: {
           get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
           import_mod_paths: importMock,
@@ -432,7 +433,7 @@ describe("App", () => {
       };
       return { ok: true, data: savedState };
     });
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: getStateMock,
         reorder_profiles: reorderMock,
@@ -466,7 +467,7 @@ describe("App", () => {
 
   it("preserves missing-command diagnostics from an older desktop backend", async () => {
     const baseState = makeState();
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
       },
@@ -516,7 +517,7 @@ describe("App", () => {
           state: makeState({ mods: [updatedMod] }),
         },
       });
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
         import_mod_paths: importMock,
@@ -567,7 +568,7 @@ describe("App", () => {
           state: baseState,
         },
       });
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
         import_mod_paths: importMock,
@@ -594,7 +595,7 @@ describe("App", () => {
 
   it("ignores native drop events with no usable paths", async () => {
     const importMock = vi.fn();
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
         import_mod_paths: importMock,
@@ -647,7 +648,7 @@ describe("App", () => {
         }),
       }));
 
-      window.pywebview = {
+      window.mockDesktop = {
         api: {
           get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
           set_profile_emoji: setEmojiMock,
@@ -690,7 +691,7 @@ describe("App", () => {
   it("renders the dedicated About window when launched with ?window=about", async () => {
     window.history.replaceState({}, "", "/?window=about");
     const closeAboutMock = vi.fn().mockResolvedValue({ ok: true, data: { closed: true } });
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
         close_about_window: closeAboutMock,
@@ -704,7 +705,7 @@ describe("App", () => {
     );
 
     expect(await screen.findByText("v0.1.0")).toBeInTheDocument();
-    expect(screen.getByText("pywebview · React · Python")).toBeInTheDocument();
+    expect(screen.getByText("Tauri · React · Rust")).toBeInTheDocument();
     expect(screen.getByText(/detected \(steam\)/i)).toBeInTheDocument();
     expect(screen.getByText(/^installed$/i)).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
@@ -740,7 +741,7 @@ describe("App", () => {
         use_custom_traffic_lights: false,
       },
     });
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: nativeState }),
       },
@@ -768,7 +769,7 @@ describe("App", () => {
       active_profile_id: "long",
     });
 
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({ ok: true, data: longState }),
       },
@@ -797,7 +798,7 @@ describe("App", () => {
   });
 
   it("renders an alert when the backend bridge returns an error", async () => {
-    window.pywebview = {
+    window.mockDesktop = {
       api: {
         get_app_state: vi.fn().mockResolvedValue({
           ok: false,

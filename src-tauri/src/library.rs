@@ -25,13 +25,13 @@ struct SubMod {
 }
 #[derive(Serialize)]
 pub struct Pack {
-    id: String,
+    pub id: String,
     folder_name: String,
-    name: String,
+    pub name: String,
     version: String,
     author: String,
     description: String,
-    unique_ids: Vec<String>,
+    pub unique_ids: Vec<String>,
     sub_mods: Vec<SubMod>,
 }
 
@@ -130,49 +130,9 @@ pub fn scan(dir: &Path) -> Vec<Pack> {
         .flatten()
         .filter(|e| visible(e) && e.file_type().is_dir())
     {
-        let id = entry.file_name().to_string_lossy().into_owned();
-        let sub_mods: Vec<_> = WalkDir::new(entry.path())
-            .sort_by_file_name()
-            .into_iter()
-            .filter_entry(visible)
-            .flatten()
-            .filter(|e| {
-                e.file_type().is_file() && e.file_name().eq_ignore_ascii_case("manifest.json")
-            })
-            .filter_map(|e| manifest(e.path(), entry.path()))
-            .collect();
-        let Some(primary) = sub_mods.iter().min_by_key(|m| {
-            (
-                if m.relative_path == "." {
-                    0
-                } else {
-                    m.relative_path.len()
-                },
-                m.name.to_lowercase(),
-            )
-        }) else {
-            continue;
-        };
-        let mut seen = HashSet::new();
-        let unique_ids = sub_mods
-            .iter()
-            .map(|m| m.unique_id.clone())
-            .filter(|uid| seen.insert(uid.clone()))
-            .collect();
-        packs.push(Pack {
-            folder_name: id.clone(),
-            name: if sub_mods.len() == 1 {
-                primary.name.clone()
-            } else {
-                id.clone()
-            },
-            id,
-            version: primary.version.clone(),
-            author: primary.author.clone(),
-            description: primary.description.clone(),
-            unique_ids,
-            sub_mods,
-        });
+        if let Some(pack) = inspect(entry.path()) {
+            packs.push(pack)
+        }
     }
     packs.sort_by_key(|p| p.name.to_lowercase());
     packs
@@ -214,4 +174,46 @@ pub fn missing(packs: &[Pack], enabled: &[String], builtins: bool) -> Vec<Value>
         }
     }
     result
+}
+
+pub fn inspect(root: &Path) -> Option<Pack> {
+    let id = root.file_name()?.to_string_lossy().into_owned();
+    let sub_mods: Vec<_> = WalkDir::new(root)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(visible)
+        .flatten()
+        .filter(|e| e.file_type().is_file() && e.file_name().eq_ignore_ascii_case("manifest.json"))
+        .filter_map(|e| manifest(e.path(), root))
+        .collect();
+    let primary = sub_mods.iter().min_by_key(|m| {
+        (
+            if m.relative_path == "." {
+                0
+            } else {
+                m.relative_path.len()
+            },
+            m.name.to_lowercase(),
+        )
+    })?;
+    let mut seen = HashSet::new();
+    let unique_ids = sub_mods
+        .iter()
+        .map(|m| m.unique_id.clone())
+        .filter(|uid| seen.insert(uid.clone()))
+        .collect();
+    Some(Pack {
+        folder_name: id.clone(),
+        name: if sub_mods.len() == 1 {
+            primary.name.clone()
+        } else {
+            id.clone()
+        },
+        id,
+        version: primary.version.clone(),
+        author: primary.author.clone(),
+        description: primary.description.clone(),
+        unique_ids,
+        sub_mods,
+    })
 }
