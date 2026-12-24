@@ -3,6 +3,7 @@ package desktop
 import (
 	_ "embed"
 	"path/filepath"
+	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/w32"
@@ -44,6 +45,25 @@ func setupWindow(o *application.WebviewWindowOptions, theme string) {
 		o.Windows.Theme = application.Dark
 		o.BackgroundColour = application.NewRGB(0x22, 0x21, 0x1f)
 	}
+	// Many laptops don't have room for the whole window, and its title bar would
+	// be above the screen.
+	if room := screenHeight(); room > 0 && room < o.Height {
+		o.Height = max(room, o.MinHeight)
+	}
+}
+
+// screenHeight is the height of the main screen without the taskbar, in the
+// units of window sizes: at a zoom of 150%, one of those is 1.5 pixels. It is 0
+// if Windows doesn't say.
+func screenHeight() int {
+	const normalDPI = 96 // That is a zoom of 100%.
+	screen := w32.MonitorFromPoint(0, 0, w32.MONITOR_DEFAULTTOPRIMARY)
+	info := w32.MONITORINFO{CbSize: uint32(unsafe.Sizeof(w32.MONITORINFO{}))}
+	var dpiX, dpiY w32.UINT
+	if !w32.GetMonitorInfo(screen, &info) || w32.GetDPIForMonitor(screen, w32.MDT_EFFECTIVE_DPI, &dpiX, &dpiY) != 0 || dpiY == 0 {
+		return 0
+	}
+	return int(info.RcWork.Bottom-info.RcWork.Top) * normalDPI / int(dpiY)
 }
 
 // finishWindow: nothing to correct here.
