@@ -130,6 +130,12 @@ export function getTitlebarHeight(): Promise<number> {
   return call(Windows.TitlebarHeight());
 }
 
+/** Only does something on Windows. `background` is a color as CSS computes it: "rgb(34, 33, 31)". */
+export function colorTitlebar(dark: boolean, background: string): Promise<void> {
+  const [red = 0, green = 0, blue = 0] = (background.match(/\d+/g) ?? []).map(Number);
+  return call(Windows.ColorTitlebar(dark, red, green, blue));
+}
+
 export function openAboutWindow(): Promise<void> {
   return call(Windows.OpenAbout());
 }

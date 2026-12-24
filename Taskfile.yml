@@ -1,34 +1,54 @@
 version: '3'
 
-# The Makefile is the short way to run these.
+# On a Mac, the Makefile is the short way to run these. Windows has no make, so
+# there it is `wails3 task test` and so on.
 
 vars:
   APP_NAME: "Starpatch"
   BIN_DIR: "bin"
   VITE_PORT: '{{.WAILS_VITE_PORT | default 1420}}'
+  # The system to build for: this one, or `wails3 task package GOOS=windows`.
+  GOOS: '{{.GOOS | default OS}}'
 
 includes:
   common: ./build/Taskfile.yml
   darwin: ./build/darwin/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
 
 tasks:
   # `wails3 build`, `wails3 package` and `wails3 dev` look for these names.
   build:
     summary: Builds the program
     cmds:
-      - task: darwin:build
+      - task: '{{.GOOS}}:build'
         vars:
           DEV: '{{.DEV}}'
 
   package:
-    summary: Builds Starpatch.app
+    summary: Builds Starpatch.app, or the installer for Windows
     cmds:
-      - task: darwin:package
+      - task: '{{.GOOS}}:package'
 
   run:
-    summary: Runs the program in a development version of Starpatch.app
+    summary: Runs what `build` has built
     cmds:
-      - task: darwin:run
+      - task: '{{.GOOS}}:run'
+
+  test:
+    summary: Runs the Go and frontend tests
+    deps: [common:install:frontend:deps, common:generate:bindings]
+    cmds:
+      - go test ./...
+      - npm --prefix frontend test
+
+  lint:
+    summary: Checks formatting, go.mod, go vet and TypeScript
+    deps: [common:install:frontend:deps, common:generate:bindings]
+    cmds:
+      - test -z "$(gofmt -l main.go internal)" || { gofmt -d main.go internal; exit 1; }
+      - go mod tidy -diff
+      - go vet ./...
+      - npm --prefix frontend run typecheck
 
   dev:
     summary: Runs the app and restarts it when the code changes

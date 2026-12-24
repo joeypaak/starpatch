@@ -2,6 +2,7 @@ import { backendError } from "@/test/mockDesktop";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BridgeError,
+  colorTitlebar,
   getAppState,
   launchProfile,
   selectProfile,
@@ -30,6 +31,13 @@ describe("api client", () => {
     expect(SelectProfile).toHaveBeenCalledWith("farm");
     expect(LaunchProfile).toHaveBeenCalledWith("");
     expect(SetProfileEmoji).toHaveBeenCalledWith("farm", "");
+  });
+
+  it("splits the color of the title bar into numbers", async () => {
+    const ColorTitlebar = vi.fn();
+    window.mockDesktop = { api: { ColorTitlebar } };
+    await colorTitlebar(true, "rgb(34, 33, 31)");
+    expect(ColorTitlebar).toHaveBeenCalledWith(true, 34, 33, 31);
   });
 
   it("turns an error from Go into a BridgeError with its code", async () => {

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import type { Settings } from "@/api/client";
+import { colorTitlebar, type Settings } from "@/api/client";
 import { switchColors } from "@/lib/colors";
 import { applyMotion } from "@/lib/motion";
 import { startMouseLight } from "@/lib/mouseLight";
+import { isWindows } from "@/lib/platform";
 
 const SYSTEM_DARK = window.matchMedia("(prefers-color-scheme: dark)");
 
-/** Whether macOS is dark now. */
+/** Whether the system is dark now. */
 function useSystemDark(): boolean {
   const [dark, setDark] = useState(SYSTEM_DARK.matches);
   useEffect(() => {
@@ -42,7 +43,9 @@ export function useAppearance(settings: Appearance | null) {
   // only just been read.
   const canGlide = useRef(false);
   useEffect(() => {
-    switchColors(color_scheme, dark, canGlide.current);
+    const background = switchColors(color_scheme, dark, canGlide.current);
+    // Only a detail, so there is nothing to tell the user if it fails.
+    if (isWindows && loaded) colorTitlebar(dark, background).catch(() => {});
     canGlide.current = loaded;
   }, [color_scheme, dark, loaded]);
 

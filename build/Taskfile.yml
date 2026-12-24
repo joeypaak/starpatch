@@ -40,7 +40,10 @@ tasks:
       - frontend/bindings/**/*
     cmds:
       # Go only compiles main.go if there is something in the folder that it embeds.
-      - mkdir -p frontend/dist && touch frontend/dist/.gitkeep
+      # This uses Node because Windows has no mkdir -p and touch.
+      - >-
+        node -e "fs.mkdirSync('frontend/dist', { recursive: true });
+        fs.writeFileSync('frontend/dist/.gitkeep', '')"
       - wails3 generate bindings -clean=true -ts -i
 
   generate:icons:

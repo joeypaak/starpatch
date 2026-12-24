@@ -8,23 +8,21 @@ import (
 	"github.com/joeypaak/starpatch/internal/app"
 )
 
-// tray is the icon in the menu bar, for those who turned it on in Settings.
+// tray is the icon in the menu bar or the corner of the taskbar, for those who
+// turned it on in Settings.
 type tray struct {
 	wails *application.App
 	menu  *application.Menu
 	play  *application.MenuItem
+	show  func() // Opens the main window.
 
 	mu   sync.Mutex
 	icon *application.SystemTray // nil while it is off.
 }
 
-func newTray(wails *application.App, main *application.WebviewWindow, launch func()) *tray {
-	t := &tray{wails: wails, menu: wails.Menu.New()}
-	t.menu.Add("Open Starpatch").OnClick(func(*application.Context) {
-		main.Show()
-		main.UnMinimise()
-		main.Focus()
-	})
+func newTray(wails *application.App, show, launch func()) *tray {
+	t := &tray{wails: wails, menu: wails.Menu.New(), show: show}
+	t.menu.Add("Open Starpatch").OnClick(func(*application.Context) { show() })
 	// The frontend launches the game, so that it can show what goes wrong.
 	t.play = t.menu.Add("Play active profile").OnClick(func(*application.Context) { launch() })
 	t.menu.Add("Quit Starpatch").OnClick(func(*application.Context) { wails.Quit() })
@@ -39,7 +37,7 @@ func (t *tray) setVisible(visible bool) {
 	switch {
 	case visible && t.icon == nil:
 		t.icon = t.wails.SystemTray.New()
-		t.icon.SetLabel("✦")
+		setTrayIcon(t.icon, t.show)
 		t.icon.SetMenu(t.menu)
 	case !visible && t.icon != nil:
 		t.icon.Destroy()

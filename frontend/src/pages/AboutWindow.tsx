@@ -79,7 +79,7 @@ export function AboutWindow() {
   }, []);
 
   const version = state?.status.app_version ?? "0.1.0";
-  const platformLabel = state ? PLATFORM_LABELS[state.status.platform] : "macOS";
+  const platformLabel = state ? PLATFORM_LABELS[state.status.platform] : "…";
 
   const gameStatusLabel = !state
     ? t.checking

@@ -3,8 +3,8 @@ name: Desktop CI and delivery
 on:
   pull_request:
   push:
-    branches: [migration/wails-go]
-    tags: ['v*-wails.*']
+    branches: [main]
+    tags: ['v*-preview.*']
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  build:
+  macos:
     name: Check and build macOS (${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -45,18 +45,18 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: 1.27.x
-      - name: Verify migration prerelease tag
+      - name: Verify preview tag
         if: github.ref_type == 'tag'
         run: |
           version=$(plutil -extract CFBundleShortVersionString raw build/darwin/Info.plist)
-          prefix="v$version-wails."
+          prefix="v$version-preview."
           sequence="${GITHUB_REF_NAME#"$prefix"}"
           if [[ "$sequence" == "$GITHUB_REF_NAME" || ! "$sequence" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Expected tag ${prefix}<positive integer>"
             exit 1
           fi
-          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/migration/wails-go; then
-            echo "::error::Tag must point to a commit on migration/wails-go"
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::Tag must point to a commit on main"
             exit 1
           fi
       - name: Install locked dependencies
@@ -88,10 +88,94 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  # The same steps as in the README, so this also shows that they work on a PC.
+  windows:
+    name: Check and build Windows
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: 1.27.x
+      - name: Install wails3 and NSIS
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3
+          go install "github.com/wailsapp/wails/v3/cmd/wails3@$version"
+          choco install nsis --yes --no-progress
+      - name: Lint, test and build the installer
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          # GitHub's PCs have Unix tools and C compilers that others don't have.
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'Git\\(usr|bin|mingw)|mingw|msys|Strawberry' }) -join ';'
+          if (Get-Command touch, gcc -ErrorAction SilentlyContinue) { throw "There still are Unix tools" }
+          wails3 task lint
+          wails3 task test
+          wails3 task package
+      # Not required to pass: GitHub sometimes limits downloads from its own PCs.
+      - name: Install the real SMAPI into a pretend game
+        continue-on-error: true
+        env:
+          STARPATCH_TEST_ONLINE: 1
+        run: go test ./internal/platform -run RealSMAPI -v
+      - name: Install, open and uninstall Starpatch
+        run: |
+          Start-Process bin/Starpatch-setup.exe /S -Wait
+          $dir = "$env:LOCALAPPDATA\Programs\Starpatch"
+          $app = Start-Process "$dir\Starpatch.exe" -PassThru
+          Start-Sleep 15
+          if ($app.HasExited) { throw "Starpatch closed with exit code $($app.ExitCode)" }
+          # A picture of the screen, to see what it looks like on Windows.
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = [Drawing.Bitmap]::new($screen.Width, $screen.Height)
+          [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD\bin\screen.png")
+          # A second Starpatch must hand over to the first one and end.
+          $second = Start-Process "$dir\Starpatch.exe" -PassThru
+          if (-not $second.WaitForExit(15000)) { throw "Starpatch runs twice" }
+          Stop-Process $app
+          # The uninstaller copies itself, starts the copy and ends, so -Wait is
+          # not enough.
+          Start-Process "$dir\uninstall.exe" /S -Wait
+          foreach ($i in 1..60) { if (Test-Path $dir) { Start-Sleep 1 } }
+          if (Test-Path $dir) { Get-ChildItem $dir; throw "Starpatch is still there" }
+      - name: Write the checksum
+        shell: bash
+        run: |
+          cd bin
+          mv Starpatch-setup.exe starpatch-windows-setup.exe
+          sha256sum --text starpatch-windows-setup.exe > starpatch-windows-setup.exe.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: starpatch-windows
+          path: bin/starpatch-windows-setup.exe*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: windows-screen
+          path: bin/screen.png
+          if-no-files-found: ignore
+          retention-days: 14
+
   release:
     name: Draft GitHub prerelease
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
+    needs: [macos, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -99,16 +183,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: starpatch-macos-*
+          pattern: starpatch-*
           merge-multiple: true
           path: dist
-      - name: Verify both disk images
+      - name: Verify the disk images and the installer
         working-directory: dist
-        run: sha256sum --check starpatch-macos-{arm64,x86_64}.dmg.sha256
+        run: sha256sum --check starpatch-macos-{arm64,x86_64}.dmg.sha256 starpatch-windows-setup.exe.sha256
       - name: Create draft with verified build artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --draft --prerelease --generate-notes --title "Starpatch $GITHUB_REF_NAME" \
-            dist/*.dmg dist/*.dmg.sha256
+            dist/*.dmg dist/*.exe dist/*.sha256

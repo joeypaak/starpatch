@@ -37,7 +37,7 @@ func Import(library string, sources []string, replace bool) (Report, error) {
 	if err := os.MkdirAll(library, 0o755); err != nil {
 		return report, err
 	}
-	if platform.IsSymlink(library) {
+	if platform.IsLink(library) {
 		return report, errors.New("Library cannot be a symbolic link")
 	}
 	for _, source := range sources {
@@ -104,7 +104,7 @@ func importOne(library, source string, replace bool, report *Report) error {
 		if err != nil {
 			return err
 		}
-		if err := os.Rename(candidate, dest); err != nil {
+		if err := platform.Rename(candidate, dest); err != nil {
 			return err
 		}
 		pack, ok := Inspect(dest)
@@ -128,10 +128,10 @@ func importOne(library, source string, replace bool, report *Report) error {
 		return errors.New("Cannot replace a pack with itself")
 	}
 	backup := filepath.Join(tmp, "previous")
-	if err := os.Rename(dest, backup); err != nil {
+	if err := platform.Rename(dest, backup); err != nil {
 		return err
 	}
-	err = os.Rename(candidate, dest)
+	err = platform.Rename(candidate, dest)
 	if err == nil {
 		if pack, ok := Inspect(dest); ok {
 			report.Replaced = append(report.Replaced, pack)
@@ -143,10 +143,10 @@ func importOne(library, source string, replace bool, report *Report) error {
 	// Put the old pack back. Until that has worked, don't delete tmp: the user's
 	// only copy is in there.
 	keep = true
-	if e := os.Rename(dest, filepath.Join(tmp, "failed")); e != nil && !errors.Is(e, fs.ErrNotExist) {
+	if e := platform.Rename(dest, filepath.Join(tmp, "failed")); e != nil && !errors.Is(e, fs.ErrNotExist) {
 		return fmt.Errorf("Backup retained at %s: %w", backup, e)
 	}
-	if e := os.Rename(backup, dest); e != nil {
+	if e := platform.Rename(backup, dest); e != nil {
 		return fmt.Errorf("Backup retained at %s: %w", backup, e)
 	}
 	keep = false
@@ -177,7 +177,7 @@ func unpack(source string, info fs.FileInfo, dest string) (string, error) {
 	if info.IsDir() {
 		return name, copyTree(source, dest)
 	}
-	if !info.Mode().IsRegular() {
+	if !platform.IsFile(info.Mode()) {
 		return "", errors.New("Expected an archive or folder")
 	}
 	for _, ext := range archiveTypes {
@@ -201,7 +201,7 @@ func copyTree(source, dest string) error {
 		switch {
 		case entry.IsDir():
 			return os.Mkdir(target, 0o755)
-		case entry.Type().IsRegular():
+		case platform.IsFile(entry.Type()):
 			return platform.CopyFile(path, target)
 		default:
 			return fmt.Errorf("Unsupported link or special file: %s", path)
@@ -255,7 +255,8 @@ func findConflict(library, source string, incoming Pack) (*Conflict, error) {
 // freeFolder returns a path in the library that isn't used yet: "Mod", or else
 // "Mod (2)".
 func freeFolder(library, name string) (string, error) {
-	name = strings.TrimSpace(name)
+	// Windows can't have a dot or a space at the end of a name.
+	name = strings.TrimRight(strings.TrimSpace(name), ". ")
 	if name == "" || hidden(name) {
 		return "", errors.New("Invalid pack folder name")
 	}
@@ -274,7 +275,7 @@ func freeFolder(library, name string) (string, error) {
 // the pack is put back.
 func Remove(library, id string, forget func() error) error {
 	known := slices.ContainsFunc(Scan(library), func(p Pack) bool { return p.ID == id })
-	if platform.IsSymlink(library) || !known {
+	if platform.IsLink(library) || !known {
 		return errors.New("Unknown mod")
 	}
 	trash, err := os.MkdirTemp(library, ".remove-")
@@ -282,14 +283,14 @@ func Remove(library, id string, forget func() error) error {
 		return err
 	}
 	target, removed := filepath.Join(library, id), filepath.Join(trash, "removed")
-	if err := os.Rename(target, removed); err != nil {
+	if err := platform.Rename(target, removed); err != nil {
 		os.Remove(trash)
 		return err
 	}
 	if err := forget(); err != nil {
 		// os.Remove only deletes empty folders, so the pack is safe if it could
 		// not be moved back.
-		err = errors.Join(err, os.Rename(removed, target))
+		err = errors.Join(err, platform.Rename(removed, target))
 		os.Remove(trash)
 		return err
 	}

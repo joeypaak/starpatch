@@ -1,7 +1,6 @@
 package platform
 
 import (
-	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -77,7 +75,8 @@ func installSMAPI(game string, report func(Progress), download func(url, dest st
 	}
 
 	step(85, "Installing SMAPI…")
-	err = runInstaller(installer, game, func(line string) { report(Progress{Message: line}) })
+	args := []string{"--install", "--no-prompt", "--game-path", game}
+	err = runInstaller(installer, args, func(line string) { report(Progress{Message: line}) })
 	if err != nil || fileIn(game, smapiBinary) == nil {
 		return "", errors.New("SMAPI installation failed")
 	}
@@ -105,8 +104,8 @@ func readRelease(path string) (version, url string, err error) {
 		return "", "", errors.New("Missing release version")
 	}
 	for _, asset := range release.Assets {
-		name := strings.ToLower(asset.Name)
-		if !strings.Contains(name, "installer") || !strings.HasSuffix(name, ".zip") {
+		// There are also "-installer-double-zipped.zip" and "-installer-for-developers.zip".
+		if !strings.HasSuffix(strings.ToLower(asset.Name), "-installer.zip") {
 			continue
 		}
 		if !strings.HasPrefix(asset.URL, downloadPrefix) {
@@ -123,39 +122,16 @@ func findInstaller(folder string) (string, error) {
 		if err != nil {
 			return err
 		}
-		if strings.HasSuffix(path, "/internal/macOS/SMAPI.Installer") {
+		if strings.HasSuffix(filepath.ToSlash(path), "/"+installerBinary) {
 			found = path
 			return filepath.SkipAll
 		}
 		return nil
 	})
 	if err == nil && found == "" {
-		err = errors.New("Missing macOS installer")
+		err = errors.New("Missing installer for this system")
 	}
 	return found, err
-}
-
-// runInstaller runs SMAPI's installer without questions and passes on each line
-// that it writes.
-func runInstaller(installer, game string, line func(string)) error {
-	cmd := exec.Command(installer, "--install", "--no-prompt", "--game-path", game)
-	cmd.Dir = filepath.Dir(installer)
-	cmd.Stderr = os.Stderr
-	output, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	lines := bufio.NewScanner(output)
-	for lines.Scan() {
-		line(lines.Text())
-	}
-	// If a line was too long for the Scanner, keep reading: the installer would
-	// wait forever for someone to take its output.
-	io.Copy(io.Discard, output)
-	return cmd.Wait()
 }
 
 var client = &http.Client{

@@ -94,7 +94,7 @@ func readManifest(path, root string) (SubMod, bool) {
 		Version:      version(m),
 		Author:       m.text("Author"),
 		Description:  m.text("Description"),
-		RelativePath: relative,
+		RelativePath: filepath.ToSlash(relative),
 		Dependencies: dependencies(m),
 	}
 	if mod.Name == "" {
