@@ -3,12 +3,17 @@
 
 # Local artifacts from earlier checkouts
 /backend/
+/src-tauri/
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
-# Tauri
-src-tauri/target/
-src-tauri/gen/
+# Wails: made by `make bindings` and the builds
+frontend/bindings/
+build/darwin/icons.icns
+build/darwin/Assets.car
+bin/
+.task/
+.wails/

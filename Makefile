@@ -1,26 +1,36 @@
-.PHONY: install dev test lint build dmg
+.PHONY: install bindings dev test lint build app dmg
 
-TAURI := frontend/node_modules/.bin/tauri
-MANIFEST := src-tauri/Cargo.toml
+# wails3 runs the tasks in Taskfile.yml and build/. `go install` puts it in a
+# folder that the shell doesn't always look in.
+WAILS_VERSION := v3.1.0
+export PATH := $(PATH):$(shell go env GOPATH)/bin
 
 install:
+	go install github.com/wailsapp/wails/v3/cmd/wails3@$(WAILS_VERSION)
+	go mod download
 	npm --prefix frontend ci
-	cargo fetch --locked --manifest-path $(MANIFEST)
+
+bindings:
+	wails3 task common:generate:bindings
 
 dev:
-	$(TAURI) dev
+	wails3 task dev
 
-test:
-	cargo test --locked --manifest-path $(MANIFEST)
+test: bindings
+	go test ./...
 	npm --prefix frontend test
 
-lint:
-	cargo fmt --manifest-path $(MANIFEST) -- --check
-	cargo clippy --locked --manifest-path $(MANIFEST) --all-targets -- -D warnings
+lint: bindings
+	@test -z "$$(gofmt -l main.go internal)" || { gofmt -d main.go internal; exit 1; }
+	go mod tidy -diff
+	go vet ./...
 	npm --prefix frontend run typecheck
 
 build:
-	$(TAURI) build --no-bundle
+	wails3 task build
+
+app:
+	wails3 task package
 
 dmg:
-	$(TAURI) build --bundles app,dmg
+	wails3 task darwin:package:dmg

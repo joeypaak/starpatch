@@ -1,16 +1,13 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangleIcon,
-  ChevronRightIcon,
   FolderArchiveIcon,
   FolderPlusIcon,
   PlusIcon,
   SearchIcon,
-  Trash2Icon,
   UploadIcon,
 } from "lucide-react";
 import { Virtuoso } from "react-virtuoso";
-import { cn } from "cn";
 import { toast } from "sonner";
 import type {
   AppState,
@@ -20,21 +17,13 @@ import type {
   ModPack,
   Profile,
 } from "@/api/client";
+import { Choice } from "@/components/Choice";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ModRow } from "@/components/ModRow";
 import { ProfileEmojiPicker } from "@/components/ProfileEmojiPicker";
 import { ProfileStrip } from "@/components/ProfileStrip";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -49,25 +38,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Messages } from "@/i18n";
+import { showImportToast } from "@/lib/importToast";
 
 type ModFilter = "all" | "enabled" | "issues";
-
-function showImportToast(result: ImportResult) {
-  const added = result.imported.length;
-  const replaced = result.replaced.length;
-  if (added > 0 || replaced > 0) {
-    const parts: string[] = [];
-    if (added > 0) parts.push(`Imported ${added}`);
-    if (replaced > 0) parts.push(`Updated ${replaced}`);
-    toast.success(parts.join(", "));
-  }
-  for (const err of result.errors) {
-    toast.error(err);
-  }
-}
 
 export function ModsProfilesPage({
   state,
@@ -100,7 +74,9 @@ export function ModsProfilesPage({
   onCreateProfile: (name: string, emoji?: string | null) => Promise<boolean>;
   onRenameProfile: (id: string, name: string) => Promise<boolean>;
   onSetProfileEmoji: (id: string, emoji: string | null) => Promise<boolean>;
-  onReorderProfiles: (profileIds: string[]) => Promise<{ ok: boolean; code?: string; error?: string }>;
+  onReorderProfiles: (
+    profileIds: string[],
+  ) => Promise<{ ok: boolean; code?: string; error?: string }>;
   onDuplicateProfile: (id: string) => Promise<boolean>;
   onDeleteProfile: (id: string) => Promise<boolean>;
   onToggleMod: (profileId: string, modId: string, enabled: boolean) => void;
@@ -219,6 +195,7 @@ export function ModsProfilesPage({
       {isDraggingFiles && (
         <div
           role="status"
+          data-slot="drop-zone"
           className="pointer-events-none absolute inset-3 z-20 flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-background/95 p-6 text-center"
         >
           <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -264,33 +241,27 @@ export function ModsProfilesPage({
           />
         </div>
 
-        <ToggleGroup
-          value={[filter]}
-          multiple={false}
-          variant="outline"
-          size="default"
-          spacing={0}
-          onValueChange={(vals) => {
-            const next = vals[0] as ModFilter | undefined;
-            if (next) setFilter(next);
-          }}
-          className="shrink-0 bg-card"
-        >
-          <ToggleGroupItem value="all" className="h-10 px-3 text-xs">
-            {t.filterAll}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="enabled" className="h-10 px-3 text-xs">
-            {t.filterEnabled}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="issues" className="h-10 px-3 text-xs">
-            {t.filterIssues}
-            {state.missing_dependencies.length > 0 && (
-              <span className="ml-1 text-[#8a570c] dark:text-[#f6c866]">
-                {state.missing_dependencies.length}
-              </span>
-            )}
-          </ToggleGroupItem>
-        </ToggleGroup>
+        <Choice
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", content: t.filterAll },
+            { value: "enabled", content: t.filterEnabled },
+            {
+              value: "issues",
+              content: (
+                <>
+                  {t.filterIssues}
+                  {state.missing_dependencies.length > 0 && (
+                    <span className="ml-1 text-starlight-ink">
+                      {state.missing_dependencies.length}
+                    </span>
+                  )}
+                </>
+              ),
+            },
+          ]}
+        />
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -301,7 +272,7 @@ export function ModsProfilesPage({
             <PlusIcon className="size-4" />
             {t.addMod}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="w-auto">
             <DropdownMenuItem onClick={() => void handlePickImport("archive")}>
               <FolderArchiveIcon className="size-4" />
               {t.importArchive}
@@ -316,7 +287,7 @@ export function ModsProfilesPage({
 
       {/* 3. Contextual Banners */}
       {state.existing_default_mods_count > 0 && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+        <Card className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0 space-y-0.5">
             <p className="truncate text-sm font-medium">
               {t.firstRunImportTitle(state.existing_default_mods_count)}
@@ -331,11 +302,11 @@ export function ModsProfilesPage({
               {t.importExisting}
             </Button>
           </div>
-        </div>
+        </Card>
       )}
 
       {activeProfile.is_builtin && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+        <Card className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0 space-y-0.5">
             <p className="text-sm font-medium">{t.vanillaReadOnlyTitle}</p>
             <p className="text-xs text-muted-foreground">{t.vanillaReadOnlyDesc}</p>
@@ -350,12 +321,12 @@ export function ModsProfilesPage({
               {t.switchToModded}
             </Button>
           )}
-        </div>
+        </Card>
       )}
 
       {!activeProfile.is_builtin && state.missing_dependencies.length > 0 && (
         <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-starlight/40 bg-starlight/10 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2 text-sm text-[#8a570c] dark:text-[#f6c866]">
+          <div className="flex min-w-0 items-center gap-2 text-sm text-starlight-ink">
             <AlertTriangleIcon className="size-4 shrink-0" />
             <span className="truncate font-medium">
               {t.missingDepsBanner(state.missing_dependencies.length)}
@@ -375,7 +346,7 @@ export function ModsProfilesPage({
       )}
 
       {/* 4. Virtualized Mod List (react-virtuoso) */}
-      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
+      <Card className="min-h-0 flex-1">
         {state.mods.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
             <div className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
@@ -410,150 +381,23 @@ export function ModsProfilesPage({
             style={{ height: "100%" }}
             data={filteredMods}
             computeItemKey={(_index, mod) => mod.id}
-            itemContent={(_index, mod) => {
-              const isEnabled = !activeProfile.is_builtin && enabledSet.has(mod.id);
-              const missing = missingByModId.get(mod.id) ?? [];
-              const isExpanded = expandedModId === mod.id;
-
-              return (
-                <Collapsible
-                  open={isExpanded}
-                  onOpenChange={(open) => setExpandedModId(open ? mod.id : null)}
-                  className="border-b border-border/60 last:border-b-0"
-                >
-                  <div
-                    className={cn(
-                      "flex items-center gap-3.5 px-4 py-3.5 transition-colors duration-200 hover:bg-accent/55",
-                      isExpanded && "bg-accent/35",
-                    )}
-                  >
-                    <Switch
-                      checked={isEnabled}
-                      disabled={activeProfile.is_builtin}
-                      onCheckedChange={(checked) =>
-                        onToggleMod(activeProfile.id, mod.id, checked)
-                      }
-                      aria-label={`Toggle ${mod.name}`}
-                    />
-
-                    <CollapsibleTrigger className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-medium">{mod.name}</span>
-                          {mod.version && (
-                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                              v{mod.version}
-                            </span>
-                          )}
-                          {mod.sub_mods.length > 1 && (
-                            <Badge variant="secondary">{t.subModsCount(mod.sub_mods.length)}</Badge>
-                          )}
-                          {missing.length > 0 && (
-                            <Badge
-                              variant="outline"
-                              className="border-starlight/45 bg-starlight/10 text-[#8a570c] dark:text-[#f6c866]"
-                            >
-                              <AlertTriangleIcon className="size-3" />
-                              {missing.length}
-                            </Badge>
-                          )}
-                        </div>
-                        {mod.author && (
-                          <p className="truncate text-xs text-muted-foreground">{mod.author}</p>
-                        )}
-                      </div>
-
-                      <ChevronRightIcon
-                        className={cn(
-                          "size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
-                          isExpanded && "rotate-90 text-foreground",
-                        )}
-                      />
-                    </CollapsibleTrigger>
-                  </div>
-
-                  <CollapsibleContent>
-                    <div className="border-t border-border/50 bg-muted/35">
-                      <div className="translate-y-0 space-y-3 px-4 py-3.5 text-sm transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-data-[starting-style]/collapsible-content:-translate-y-1.5 group-data-[ending-style]/collapsible-content:-translate-y-1.5 motion-reduce:transition-none">
-                        {mod.description && (
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {mod.description}
-                          </p>
-                        )}
-
-                        {mod.sub_mods.length > 1 && (
-                          <div className="space-y-1.5">
-                            <p className="text-xs font-medium text-muted-foreground">
-                              {t.subModsCount(mod.sub_mods.length)}
-                            </p>
-                            <div className="space-y-1">
-                              {mod.sub_mods.map((sub) => (
-                                <div
-                                  key={`${sub.relative_path}:${sub.unique_id}`}
-                                  className="flex items-center justify-between gap-2 text-xs"
-                                >
-                                  <span className="truncate font-medium">{sub.name}</span>
-                                  <span className="font-mono truncate text-muted-foreground">
-                                    {sub.unique_id}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {missing.length > 0 && (
-                          <div className="space-y-2 rounded-lg border border-starlight/35 bg-starlight/10 p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-medium text-[#8a570c] dark:text-[#f6c866]">
-                                {t.missingDepsBanner(missing.length)}
-                              </span>
-                              {missing.some((d) => d.available_mod_id) && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => onEnableMissingDeps(activeProfile.id, mod.id)}
-                                >
-                                  {t.enableMissing}
-                                </Button>
-                              )}
-                            </div>
-                            {missing.map((dep) => (
-                              <div
-                                key={dep.required_unique_id}
-                                className="flex items-center justify-between gap-2 text-xs"
-                              >
-                                <span className="font-mono truncate">{dep.required_unique_id}</span>
-                                <span className="shrink-0 text-muted-foreground">
-                                  {dep.available_mod_name ?? t.notInLibrary}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="flex items-center justify-between gap-3 pt-1">
-                          <span className="font-mono truncate text-xs text-muted-foreground select-text">
-                            {mod.unique_ids[0] ?? mod.folder_name}
-                          </span>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => setModPendingRemove(mod)}
-                          >
-                            <Trash2Icon className="size-3.5" />
-                            {t.remove}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              );
-            }}
+            itemContent={(_index, mod) => (
+              <ModRow
+                mod={mod}
+                enabled={!activeProfile.is_builtin && enabledSet.has(mod.id)}
+                locked={activeProfile.is_builtin}
+                missing={missingByModId.get(mod.id) ?? []}
+                expanded={expandedModId === mod.id}
+                t={t}
+                onToggle={(enabled) => onToggleMod(activeProfile.id, mod.id, enabled)}
+                onExpandedChange={(expanded) => setExpandedModId(expanded ? mod.id : null)}
+                onEnableMissing={() => onEnableMissingDeps(activeProfile.id, mod.id)}
+                onRemove={() => setModPendingRemove(mod)}
+              />
+            )}
           />
         )}
-      </div>
+      </Card>
 
       {state.mods.length > 0 && (
         <p className="flex shrink-0 items-center justify-center gap-2 text-center text-xs text-muted-foreground">
@@ -586,7 +430,7 @@ export function ModsProfilesPage({
             />
           </div>
           <DialogFooter className="flex-row justify-end gap-2">
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
               {t.cancel}
             </Button>
             <Button disabled={!profileNameDraft.trim()} onClick={() => void handleCreateSubmit()}>
@@ -610,7 +454,9 @@ export function ModsProfilesPage({
                 <span className="text-lg leading-none">{profileEmojiDraft.trim()}</span>
               )}
               <span className="truncate">
-                {profileForEmoji ? `${t.setProfileEmoji} — ${profileForEmoji.name}` : t.setProfileEmoji}
+                {profileForEmoji
+                  ? `${t.setProfileEmoji} — ${profileForEmoji.name}`
+                  : t.setProfileEmoji}
               </span>
             </DialogTitle>
           </DialogHeader>
@@ -622,7 +468,7 @@ export function ModsProfilesPage({
             t={t}
           />
           <DialogFooter className="flex-row justify-end gap-2">
-            <Button variant="outline" onClick={() => setProfileForEmoji(null)}>
+            <Button variant="ghost" onClick={() => setProfileForEmoji(null)}>
               {t.cancel}
             </Button>
             <Button onClick={() => void handleEmojiSubmit()}>{t.save}</Button>
@@ -651,7 +497,7 @@ export function ModsProfilesPage({
             }}
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setProfileToRename(null)}>
+            <Button variant="ghost" onClick={() => setProfileToRename(null)}>
               {t.cancel}
             </Button>
             <Button disabled={!profileNameDraft.trim()} onClick={() => void handleRenameSubmit()}>
@@ -661,102 +507,59 @@ export function ModsProfilesPage({
         </DialogContent>
       </Dialog>
 
-      {/* Delete Profile Confirmation */}
-      <AlertDialog
-        open={Boolean(profileToDelete)}
-        onOpenChange={(open) => {
-          if (!open) setProfileToDelete(null);
+      <ConfirmDialog
+        open={profileToDelete !== null}
+        title={profileToDelete ? t.deleteProfileConfirmTitle(profileToDelete.name) : ""}
+        description={t.deleteProfileConfirmDesc}
+        action={t.delete}
+        destructive
+        t={t}
+        onCancel={() => setProfileToDelete(null)}
+        onConfirm={async () => {
+          if (!profileToDelete) return;
+          const { id, name } = profileToDelete;
+          const ok = await onDeleteProfile(id);
+          setProfileToDelete(null);
+          if (ok) toast.success(`Deleted "${name}"`);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {profileToDelete ? t.deleteProfileConfirmTitle(profileToDelete.name) : ""}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t.deleteProfileConfirmDesc}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={async () => {
-                if (!profileToDelete) return;
-                const { id, name } = profileToDelete;
-                const ok = await onDeleteProfile(id);
-                setProfileToDelete(null);
-                if (ok) toast.success(`Deleted "${name}"`);
-              }}
-            >
-              {t.delete}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
 
-      {/* Remove Mod Confirmation */}
-      <AlertDialog
-        open={Boolean(modPendingRemove)}
-        onOpenChange={(open) => {
-          if (!open) setModPendingRemove(null);
+      <ConfirmDialog
+        open={modPendingRemove !== null}
+        title={t.removeModTitle}
+        description={
+          modPendingRemove ? t.removeModDesc(modPendingRemove.name, profilesUsingPendingMod) : ""
+        }
+        action={t.remove}
+        destructive
+        t={t}
+        onCancel={() => setModPendingRemove(null)}
+        onConfirm={async () => {
+          if (!modPendingRemove) return;
+          const { id, name } = modPendingRemove;
+          const ok = await onRemoveMod(id);
+          setModPendingRemove(null);
+          if (ok) toast.success(`Removed "${name}"`);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.removeModTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {modPendingRemove
-                ? t.removeModDesc(modPendingRemove.name, profilesUsingPendingMod)
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={async () => {
-                if (!modPendingRemove) return;
-                const name = modPendingRemove.name;
-                const ok = await onRemoveMod(modPendingRemove.id);
-                setModPendingRemove(null);
-                if (ok) toast.success(`Removed "${name}"`);
-              }}
-            >
-              {t.remove}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
 
-      {/* Duplicate UniqueID Conflict Prompt */}
-      <AlertDialog
-        open={Boolean(activeConflict)}
-        onOpenChange={(open) => {
-          if (!open) onDismissConflicts();
+      {/* An imported mod has the UniqueID of one in the library */}
+      <ConfirmDialog
+        open={activeConflict !== null}
+        title={t.conflictTitle}
+        description={
+          activeConflict
+            ? t.conflictDesc(activeConflict.incoming_name, activeConflict.existing_name)
+            : ""
+        }
+        action={t.replace}
+        t={t}
+        onCancel={onDismissConflicts}
+        onConfirm={async () => {
+          const res = await onResolveConflictReplace(pendingConflicts.map((c) => c.source_path));
+          if (res) showImportToast(res);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.conflictTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {activeConflict
-                ? t.conflictDesc(activeConflict.incoming_name, activeConflict.existing_name)
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={onDismissConflicts}>{t.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={async () => {
-                const paths = pendingConflicts.map((c) => c.source_path);
-                const res = await onResolveConflictReplace(paths);
-                if (res) showImportToast(res);
-              }}
-            >
-              {t.replace}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </div>
   );
 }

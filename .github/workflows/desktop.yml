@@ -3,8 +3,8 @@ name: Desktop CI and delivery
 on:
   pull_request:
   push:
-    branches: [migration/tauri-rust]
-    tags: ['v*-tauri.*']
+    branches: [migration/wails-go]
+    tags: ['v*-wails.*']
   workflow_dispatch:
 
 permissions:
@@ -27,9 +27,6 @@ jobs:
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
-    env:
-      CARGO_INCREMENTAL: '0'
-      CARGO_TERM_COLOR: always
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -45,29 +42,28 @@ jobs:
           xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
           test -x "$xcode/Contents/Developer/usr/bin/actool"
           echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
-      - name: Set up stable Rust
-        run: |
-          rustup toolchain install stable --profile minimal --component clippy,rustfmt
-          rustup default stable
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: 1.27.x
       - name: Verify migration prerelease tag
         if: github.ref_type == 'tag'
         run: |
-          version=$(cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml | jq -er '.packages[] | select(.name == "starpatch") | .version')
-          prefix="v$version-tauri."
+          version=$(plutil -extract CFBundleShortVersionString raw build/darwin/Info.plist)
+          prefix="v$version-wails."
           sequence="${GITHUB_REF_NAME#"$prefix"}"
           if [[ "$sequence" == "$GITHUB_REF_NAME" || ! "$sequence" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::Expected tag ${prefix}<positive integer>"
             exit 1
           fi
-          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/migration/tauri-rust; then
-            echo "::error::Tag must point to a commit on migration/tauri-rust"
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/migration/wails-go; then
+            echo "::error::Tag must point to a commit on migration/wails-go"
             exit 1
           fi
       - name: Install locked dependencies
         run: make install
       - name: Lint and typecheck
         run: make lint
-      - name: Run Rust and frontend tests
+      - name: Run Go and frontend tests
         run: make test
       - name: Build macOS app and DMG
         run: make dmg
@@ -75,19 +71,19 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          cd src-tauri/target/release/bundle
-          app=macos/Starpatch.app
-          lipo "$app/Contents/MacOS/starpatch" -verify_arch "$ARCH"
+          cd bin
+          app=Starpatch.app
+          lipo "$app/Contents/MacOS/Starpatch" -verify_arch "$ARCH"
           codesign --verify --deep --strict "$app"
           test -s "$app/Contents/Resources/Assets.car"
           image="starpatch-macos-$ARCH.dmg"
-          mv dmg/*.dmg "$image"
+          mv Starpatch.dmg "$image"
           hdiutil verify "$image"
           shasum -a 256 "$image" > "$image.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: starpatch-macos-${{ matrix.arch }}
-          path: src-tauri/target/release/bundle/starpatch-macos-${{ matrix.arch }}.dmg*
+          path: bin/starpatch-macos-${{ matrix.arch }}.dmg*
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

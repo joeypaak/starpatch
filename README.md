@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src-tauri/icons/icon.png" width="128" height="128" alt="Starpatch starfruit icon">
+  <img src="build/appicon.png" width="128" height="128" alt="Starpatch starfruit icon">
 </p>
 
 # Starpatch
@@ -9,7 +9,7 @@ Starpatch is a macOS mod manager for Stardew Valley. Keep one library of mods, c
 - Import mod folders and ZIP, 7z, RAR or tar.gz archives by dragging them onto the window.
 - Find missing dependencies and enable those already in your library.
 - Detect Steam and GOG installations, choose a custom game folder, or install SMAPI from the System tab.
-- Switch between English and Korean, choose a color scheme, and optionally launch from the menu bar.
+- Switch between English and Korean, choose a color scheme, a design (Soft 3D or Flat) and how much moves, and optionally launch from the menu bar.
 
 Profiles share game saves and mod configuration files. Starpatch copies imports into its own library and builds a temporary set of links when you launch a modded profile. Your profiles, settings and library live in `~/Library/Application Support/Starpatch/`.
 
@@ -39,31 +39,35 @@ If the button is missing, try opening the app again and return to Privacy & Secu
 
 ## Development
 
-Starpatch uses Tauri 2, Rust, React and TypeScript. Install Node.js 24 with npm, stable Rust with rustfmt and Clippy, and Xcode 26 or later with its command line tools. Select the full Xcode installation in Xcode’s Locations settings.
+Starpatch uses Wails 3, Go, React and TypeScript. Install Node.js 24 with npm, Go 1.26 or later, and Xcode 26 or later with its command line tools. Select the full Xcode installation in Xcode’s Locations settings.
 
 | Command | Purpose |
 | --- | --- |
-| `make install` | Install locked frontend and Rust dependencies |
-| `make dev` | Start Vite on port 1420 and open the Tauri window |
-| `make test` | Run Rust and frontend tests |
-| `make lint` | Check formatting, Clippy and TypeScript |
-| `make build` | Build the standalone release executable |
-| `make dmg` | Build the app and disk image under `src-tauri/target/release/bundle/` |
+| `make install` | Install the `wails3` command and the locked frontend and Go dependencies |
+| `make dev` | Start Vite on port 1420 and open the app; Go changes restart it |
+| `make test` | Run Go and frontend tests |
+| `make lint` | Check formatting, `go vet` and TypeScript |
+| `make bindings` | Generate the TypeScript functions for the Go methods |
+| `make build` | Build the release executable, `bin/Starpatch` |
+| `make app` | Build `bin/Starpatch.app` |
+| `make dmg` | Build the app and `bin/Starpatch.dmg` |
 
-The [starfruit SVG](src-tauri/icons/Starpatch.icon/Assets/Starfruit.svg) recreates the supplied Stardew Valley sprite one square at a time. Open [Starpatch.icon](src-tauri/icons/Starpatch.icon) in Apple Icon Composer to edit the Liquid Glass appearance. Stardew Valley and the original starfruit artwork are by ConcernedApe.
+The [starfruit SVG](build/appicon.icon/Assets/Starfruit.svg) recreates the supplied Stardew Valley sprite one square at a time. Open [appicon.icon](build/appicon.icon) in Apple Icon Composer to edit the Liquid Glass appearance. Stardew Valley and the original starfruit artwork are by ConcernedApe.
 
 See the [architecture](docs/architecture.md) and [v1 specification](docs/specs/v1.md) for implementation details.
 
 ## Preview releases
 
-[GitHub Actions](.github/workflows/desktop.yml) checks pull requests and pushes to `migration/tauri-rust`. Each macOS runner builds a DMG and SHA-256 file for its architecture. Workflow artifacts expire after 14 days.
+[GitHub Actions](.github/workflows/desktop.yml) checks pull requests and pushes to `migration/wails-go`. Each macOS runner builds a DMG and SHA-256 file for its architecture. Workflow artifacts expire after 14 days.
 
-Push the migration branch first. Tag a commit on that branch with `v<Cargo version>-tauri.<sequence>`, using a new positive sequence number for each preview. For example, for version 0.1.0 and sequence 5:
+Push the migration branch first. Tag a commit on that branch with `v<app version>-wails.<sequence>`, using a new positive sequence number for each preview. For example, for version 0.1.0 and sequence 1:
 
 ```sh
-git push -u origin migration/tauri-rust
-git tag -a v0.1.0-tauri.5 migration/tauri-rust -m "Starpatch Tauri preview 5"
-git push origin v0.1.0-tauri.5
+git push -u origin migration/wails-go
+git tag -a v0.1.0-wails.1 migration/wails-go -m "Starpatch Wails preview 1"
+git push origin v0.1.0-wails.1
 ```
 
 After both builds pass, the release job verifies the downloads and creates a draft prerelease using the built-in GitHub token. Review the notes and assets under **Releases** before publishing.
+
+The version number is in several files. Change it in `internal/app/service.go`; `make test` then names the others that have to follow.

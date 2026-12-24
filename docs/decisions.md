@@ -22,7 +22,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 002 — `pywebview` `js_api` + Pydantic (no FastAPI) for Tauri/Rust parity
 
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Superseded by 010 and 014. Keeping all calls behind `frontend/src/api/` still holds.
 - **Context:** Starpatch v1 is a minimal single-user desktop utility in Python + React that will later migrate to Tauri + Rust once feature-stable. FastAPI was initially considered for the backend, but adds an unnecessary local Uvicorn HTTP server, port allocation, CORS/auth hardening, and packaging friction.
 - **Decision:** Drop FastAPI. Use `pywebview`'s native `js_api` bridge (`window.pywebview.api`) for commands and `evaluate_js` for backend→frontend events, paired with standalone Pydantic models for typed schemas. Isolate all frontend IPC calls behind `frontend/src/api/` and keep `backend/` (`uv` + Python 3.12+) separate from `frontend/` (`npm` + Vite + React + TS + Tailwind).
 - **Consequences:**
@@ -35,7 +35,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 003 — Symlink staging via `--mods-path`, direct SMAPI launch, and versioned JSON state
 
 - **Date:** 2026-12-01
-- **Status:** Accepted
+- **Status:** Accepted. The host is Go since 014, and 013 added the `.app` and disk image.
 - **Context:** Profiles need fast, zero-duplication mod switching without mutating Stardew Valley's default `Mods/` folder, and user data must survive the future Python → Rust migration untouched.
 - **Decision:** Keep a single managed `library/` and rebuild a symlinked `staging/` directory only at launch time, passed to `StardewModdingAPI --mods-path <staging>` via direct subprocess execution (no Terminal window popup). Store profiles and settings as versioned plain JSON files (`schema_version` + atomic writes) under the OS app-data directory (`~/Library/Application Support/Starpatch/` on macOS). Defer `.app` bundling and paid Apple signing/notarization during the development phase.
 - **Consequences:**
@@ -60,7 +60,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 005 — Magic UI spinning text for the running-game indicator
 
 - **Date:** 2026-12-02
-- **Status:** Accepted
+- **Status:** Accepted. Since 018 it follows the Animations setting.
 - **Context:** The circular main-menu Play button needs a three-ring spinning-text indicator while the game is running.
 - **Decision:** Add Magic UI's registry `SpinningText` component through the shadcn CLI, using its `motion` dependency for the decorative animation. Interactive controls remain shadcn/Base UI.
 - **Consequences:** Adds Motion to the frontend; the component respects the user's reduced-motion preference, and decorative repeated text is hidden from assistive technology in favor of a single localized button label.
@@ -80,7 +80,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 007 — Official color schemes (`Rosé Pine`, `Everforest`, `Gruvbox`) with `Rosé Pine` default
 
 - **Date:** 2026-12-04
-- **Status:** Accepted
+- **Status:** Accepted. 011 added Nord, and 017 changed the default.
 - **Context:** Users want recognizable, well-balanced community color schemes (**Rosé Pine**, **Everforest**, and **Gruvbox**) with **Rosé Pine** as the default, while preserving macOS `System` / `Light` / `Dark` appearance syncing and backward compatibility with existing `settings.json` files.
 - **Decision:** Keep `theme` (`"system" | "light" | "dark"`) as the light/dark appearance mode and add an orthogonal `color_scheme` field (`"rosepine" | "everforest" | "gruvbox"`, default `"rosepine"`) to `Settings`. Map each scheme's official Light and Dark palettes directly to Tailwind/shadcn CSS tokens in `frontend/src/index.css` via `html[data-theme="<scheme>"]` combined with `.dark` (Rosé Pine Dawn / Main, Everforest Light Medium / Dark Medium, Gruvbox Light / Dark), and sync the corresponding `NSWindow` background color in `platform/macos.py`.
 - **Consequences:**
@@ -102,21 +102,21 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 009 — Introduce Tauri 2 alongside pywebview
 
 - **Date** 2026-12-12
-- **Status** Accepted for migration
+- **Status** Superseded by 010.
 - **Decision** Keep Python as the default host during the port. The opt-in Rust host reads v1 data in place and keeps profile selection in the webview session. Both hosts use the existing response envelope and the same React client.
 - **Consequences** Users can inspect their actual library without migrating files or running two backends in one process. The transport rejects unported actions with `NOT_MIGRATED`. Add persistence parity tests before enabling writes to shared data.
 
 ## 010 — Make Tauri 2 and Rust the sole desktop runtime
 
 - **Date** 2026-12-12
-- **Status** Accepted. Supersedes 002 and 009.
+- **Status** Superseded by 014. Supersedes 002 and 009.
 - **Decision** Replace the Python host and the read-only preview with one Rust implementation. Preserve v1 data paths, JSON field names, response envelopes, and frontend command names. Use Tauri for IPC, dialogs, window management, native drops, menu bar and theme. Use macOS bsdtar, curl and open through the platform adapter.
 - **Consequences** Existing libraries and profiles work in place. Stable folder IDs avoid rewriting every profile on replacement. Other operating systems need platform adapters. The default development, test, lint and release commands require Rust and Node.
 
 ## 011 — Size overlay titlebars from AppKit
 
 - **Date** 2026-12-12
-- **Status** Accepted
+- **Status** Accepted. The measuring code is Go and Objective-C since 014.
 - **Context** A fixed header height left the main and About titles below the macOS traffic lights.
 - **Decision** Measure the native close button in window coordinates on the main thread. Each webview uses twice the distance from the top to the button center as its titlebar height, with a 28-point fallback. About starts hidden and requests only status and settings before its first visible layout.
 - **Consequences** Both windows keep native controls and themed text. The AppKit pointer stays inside the Rust desktop adapter. Nord extends decision 007 with a Snow Storm light variant and a Polar Night dark variant, with contrast adjustments for text and actions.
@@ -124,13 +124,56 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 012 — Deliver tested macOS executables through GitHub Actions
 
 - **Date** 2026-12-12
-- **Status** Accepted
+- **Status** Accepted. 013 changed the file format, and 014 the tag and branch names.
 - **Decision** Use the Makefile on native Apple Silicon and Intel runners. Keep build jobs read-only. Only a Tauri prerelease tag matching the Cargo base version and pointing to a commit on `migration/tauri-rust` can create a draft prerelease, using a separate job with contents write access and no source checkout.
 - **Consequences** The release job verifies and uploads the same archives produced by the build matrix. Publication stays manual while app bundling, Developer ID signing and notarization remain deferred.
 
 ## 013 — macOS disk images and layered app icons
 
 - **Date** 2026-12-12
-- **Status** Accepted. Supersedes the ZIP delivery format in 012.
+- **Status** Accepted. Supersedes the ZIP delivery format in 012. 016 replaced the bundlers.
 - **Decision** Use Tauri’s app and DMG bundlers with an ad-hoc signature. Xcode 26 or later compiles the layered Icon Composer source into a Liquid Glass asset catalog and a legacy ICNS fallback. macOS supplies the corner mask. The PNG preview serves as the runtime icon.
 - **Consequences** Each architecture ships a disk image and SHA-256 checksum. Gatekeeper may require per-app approval until Developer ID signing and notarization are available.
+
+## 014 — Replace Tauri and Rust with Wails 3 and Go
+
+- **Date** 2026-12-24
+- **Status** Accepted. Supersedes 010 and the tag and branch names in 012.
+- **Context** The maintainer reads TypeScript and Python and is learning Go, but doesn't read Rust. Sokgi made the same move first.
+- **Decision** Rewrite the host in Go with the same behavior, v1 data files and React UI. Use Wails' generated, typed bindings instead of string command names and `{ok, data, error}` envelopes. Prefer the standard library: the only direct dependencies are Wails and `golang.org/x/sys`. Preview tags are `v<version>-wails.<n>` on `migration/wails-go`.
+- **Consequences** Existing libraries and profiles work in place. The development, test, lint and release commands need Go, Node and the `wails3` command instead of Rust. The oldest supported system is macOS 13.
+
+## 015 — Own reader for SMAPI's relaxed JSON
+
+- **Date** 2026-12-24
+- **Status** Accepted
+- **Context** A manifest that can't be read makes a mod disappear from the library. The Go JSON5 package we tried rejected files that SMAPI and the Rust version accept, such as ones with a tab inside a string, a non-breaking space or a second byte order mark.
+- **Decision** Parse manifests with `internal/mods/json5.go`, which only uses the standard library, and test it with those files and a fuzz test.
+- **Consequences** About one file more to maintain. It is more lenient than Rust's in two ways: a broken Unicode escape becomes `�`, and a version written as a number (`1.2`) is read instead of ignored.
+
+## 016 — App identity and native details under Wails
+
+- **Date** 2026-12-24
+- **Status** Accepted. Supersedes the bundlers in 013.
+- **Decision** The bundle identifier is `sh.paak.starpatch`, and `.dev` is added in development. The build uses `wails3` for the icon catalog, app and disk image, and signs ad hoc. SMAPI is downloaded with Go's `net/http` instead of curl. The menu bar icon is created and destroyed with its setting instead of hidden, because macOS remembers hidden items.
+- **Consequences** macOS treats Starpatch as a new app, so it can ask for permissions or first-launch approval again. Profiles, settings and mods are stored by folder name, not by identifier, and stay where they are.
+
+## 017 — Default color scheme, from Sokgi
+
+- **Date** 2026-12-24
+- **Status** Accepted. Supersedes Rosé Pine as the starting scheme in 007.
+- **Decision** Add the scheme `default` and start new installs with it. Its colors come from the light and dark themes of Sokgi, the maintainer's other app, and the gold of the star from Sokgi's logo. Sokgi's see-through borders are mixed with the page color into solid ones, because Starpatch's components make borders see-through themselves. Buttons and what is selected have the color of paper in this scheme, as in Sokgi; blue is only for switches that are on, badges, progress and focus.
+- **Consequences** The values are copied, so a change in Sokgi has to be copied by hand. A `settings.json` without `color_scheme` now gets Default. Versions of Starpatch from before this scheme refuse a `settings.json` that has it.
+
+## 018 — Soft 3D, Flat and animations, from Sokgi
+
+- **Date** 2026-12-24
+- **Status** Accepted.
+- **Decision** Two new settings, apart from the color scheme: `design` (`soft`, the default, or `flat`) and `animations` (`vivid`, the default, or `reduced`). Both work with all five schemes and come from Sokgi. They end up as `data-design` and `data-motion` on `<html>`.
+  - `frontend/src/styles/design.css` says how parts are drawn (sunken, raised, floating, sheet, flat) and `styles/motion.css` how they move. They find the parts by `data-slot` and `data-variant`. They are not in a Tailwind layer, so they win over the classes in the shadcn/ui components.
+  - `lib/mouseLight.ts` measures how close the pointer is and CSS draws the light, so moving the mouse never renders React again.
+  - `lib/colors.ts` registers the color variables, so that all colors change together when the scheme or the mode changes.
+  - The pill in option rows and in the tabs at the bottom is one element that slides (`ui/sliding-pill.tsx`). It and the knobs of switches can be dragged. This replaces the CSS-only line under the tabs; in Flat the pill looks like that line.
+  - The system's Reduce Motion always wins. In Reduced, one rule in `motion.css` stops every movement, so components need no `motion-reduce:` classes.
+- **Why** Making only Default look like Sokgi left most of the app, and the four other schemes, in another style. As separate settings, any colors go with either design.
+- **Consequences** Schemes with a strong main color keep it on their main buttons, which get the rounded look of Sokgi's Record button. New parts need a `data-slot`; to be lit as well, they go into `LIT` in `mouseLight.ts` and the matching list in `design.css`. Opening and closing is animated by `motion.css` instead of `tw-animate-css`, which is no longer installed. So the `animate-in` classes of a newly added shadcn/ui popup do nothing: remove them, and add its `data-slot` to `motion.css`. The code is copied, so changes in Sokgi have to be copied by hand.

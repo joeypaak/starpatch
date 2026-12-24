@@ -1,0 +1,458 @@
+/* How the app's parts are drawn: the Design setting (Settings > Appearance).
+ *
+ * useAppearance.ts sets <html data-design="soft"> or "flat". Both work with
+ * every color scheme: the schemes in index.css say which colors there are, and
+ * this file says where they go. The rules, so new parts fit in:
+ *   Sunken    holds something: switches, text fields, tracks, trays
+ *   Raised    something you press, or the thing you have chosen
+ *   Floating  lies above the window: menus, dialogs, messages, the Play drawer
+ *   Sheet     a card with settings or mods, like paper on a desk
+ *   Flat      everything you read
+ * In Flat, the first two and the sheets have no shadow at all.
+ *
+ * Shadows always fall straight down. Only the light moves: when the mouse is
+ * near, lib/mouseLight.ts sets these on the element:
+ *   --light-x, --light-y   where the pointer is, measured from the element
+ *   --light                how close it is: 0 = too far, 1 = on the element
+ *
+ * Tailwind's classes are in a layer and these rules are not, so these win.
+ * Focus rings are shadows too: that is why some rules skip what has the focus.
+ */
+
+/* ---- What the colors of a scheme are used for ---- */
+
+:root {
+  /* The main buttons, such as Play. */
+  --button: var(--primary);
+  --button-foreground: var(--primary-foreground);
+  --button-border: transparent;
+  --button-hover: color-mix(in srgb, var(--primary) 85%, var(--background));
+
+  /* What is pressed or chosen, without 3D. */
+  --pressed: var(--accent);
+
+  /* The chosen profile, and the chosen tab at the bottom. */
+  --chosen: color-mix(in srgb, var(--card), var(--primary) 14%);
+  --chosen-border: color-mix(in srgb, var(--primary) 45%, transparent);
+  --marker: var(--primary);
+
+  --raised: color-mix(in srgb, var(--card), white 50%);
+  --groove: color-mix(in srgb, var(--card), var(--foreground) 12%);
+  --switch-off: color-mix(in srgb, var(--card), var(--foreground) 16%);
+
+  /* The line around things that float. */
+  --float-line: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --float-far: rgba(46, 40, 30, 0.12);
+  --float-near: rgba(46, 40, 30, 0.07);
+}
+
+.dark {
+  --button-hover: color-mix(in srgb, var(--primary), white 12%);
+  --raised: color-mix(in srgb, var(--card), var(--foreground) 9%);
+  --groove: rgba(0, 0, 0, 0.28);
+  --switch-off: var(--pressed);
+  --float-far: rgba(0, 0, 0, 0.42);
+  --float-near: rgba(0, 0, 0, 0.3);
+}
+
+/* Default does it like Sokgi: blue is only for switches that are on, progress
+   and focus. Buttons and what is chosen have the color of paper. */
+[data-theme="default"] {
+  --button: var(--card);
+  --button-foreground: var(--foreground);
+  --button-border: var(--border);
+  --button-hover: var(--pressed);
+  --pressed: #e3dfd6;
+  --chosen: var(--pressed);
+  --chosen-border: var(--border);
+  --marker: var(--foreground);
+  --raised: #ffffff;
+  --groove: #ebe8e1;
+  --switch-off: var(--pressed);
+}
+
+.dark[data-theme="default"] {
+  --pressed: #383633;
+  --raised: #3d3b37;
+  --groove: rgba(0, 0, 0, 0.28);
+}
+
+/* ---- The two designs ---- */
+
+/* Flat: outlines instead of shadows. */
+:root {
+  --tray: var(--background);
+  --tray-border: var(--border);
+  --pill: var(--pressed);
+  --knob: var(--background);
+  --edge-light: transparent;
+  --shade: transparent;
+  --shade-groove: transparent;
+  --sheet-near: transparent;
+  --sheet-far: transparent;
+
+  --look-raised: inset 0 1px 0 var(--edge-light), 0 1px 2px var(--shade);
+  --look-sunken: inset 0 1px 2px var(--shade-groove);
+  --look-sheet:
+    inset 0 1px 0 var(--edge-light), 0 1px 2px var(--sheet-near), 0 4px 16px var(--sheet-far);
+  --look-floating:
+    inset 0 1px 0 var(--edge-light), 0 0 0 1px var(--float-line),
+    0 14px 36px var(--float-far), 0 1px 2px var(--float-near);
+  --look-switch: inset 0 0 0 1px var(--input);
+  --look-switch-on: none;
+  --look-knob: none;
+}
+
+[data-design="soft"] {
+  --tray: var(--groove);
+  --tray-border: transparent;
+  --pill: var(--raised);
+  --chosen: color-mix(in srgb, var(--raised), var(--primary) 14%);
+  --knob: #ffffff;
+  --edge-light: rgba(255, 255, 255, 0.8);
+  --shade: rgba(70, 58, 38, 0.16);
+  --shade-groove: rgba(70, 58, 38, 0.1);
+  --sheet-near: rgba(46, 40, 30, 0.05);
+  --sheet-far: rgba(46, 40, 30, 0.05);
+  /* The light's color (red green blue) and strength. */
+  --glow: 255 252 244;
+  --glow-strength: 0.85;
+
+  --look-switch: inset 0 1px 2px var(--shade);
+  --look-switch-on: var(--look-switch);
+  --look-knob: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.dark[data-design="soft"] {
+  --switch-off: var(--groove);
+  --knob: color-mix(in srgb, white, var(--foreground) 50%);
+  --edge-light: rgba(255, 250, 240, 0.08);
+  --shade: rgba(0, 0, 0, 0.32);
+  --shade-groove: rgba(0, 0, 0, 0.28);
+  --sheet-near: rgba(0, 0, 0, 0.24);
+  --sheet-far: rgba(0, 0, 0, 0.16);
+  --glow: 255 244 224;
+  --glow-strength: 0.16;
+}
+
+[data-design="soft"][data-theme="default"] {
+  --chosen: var(--raised);
+}
+
+.dark[data-design="soft"][data-theme="default"] {
+  --knob: #ece7de;
+}
+
+/* ---- Raised ---- */
+
+/* Menus can replace a button's data-slot, so this looks for the class that every
+   Button has. Ghost buttons stay flat: they only show up under the pointer. */
+:is(.group\/button:not([data-variant="ghost"], [data-variant="link"]), [data-slot="select-trigger"]):not(:focus-visible) {
+  box-shadow: var(--look-raised);
+}
+
+.group\/button[data-variant="default"] {
+  background-color: var(--button);
+  color: var(--button-foreground);
+}
+
+.group\/button[data-variant="default"]:not(:focus-visible) {
+  border-color: var(--button-border);
+}
+
+.group\/button[data-variant="default"]:is(:hover, [aria-expanded="true"]) {
+  background-color: var(--button-hover);
+}
+
+[data-design="soft"]
+  :is(.group\/button[data-variant="outline"], [data-slot="select-trigger"]):not(:hover, [aria-expanded="true"]) {
+  background-color: var(--card);
+  border-color: var(--border);
+}
+
+/* A strong color hardly shows the usual edge and shadow. So such a button is
+   rounded like a real key: lit from above, with a bright upper edge, a dark
+   lower edge and more shadow. */
+[data-design="soft"]:not([data-theme="default"]) .group\/button[data-variant="default"]:not(:focus-visible) {
+  --curve: linear-gradient(
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(0, 0, 0, 0.14)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 1px rgba(0, 0, 0, 0.2),
+    0 2px 5px rgba(0, 0, 0, 0.28);
+}
+
+/* Pressing pushes a button in. The one of an open menu stays in. */
+:is(.group\/button:not([data-variant="ghost"], [data-variant="link"]), [data-slot="select-trigger"]):is(:active, [aria-expanded="true"]):not(:focus-visible) {
+  box-shadow: var(--look-sunken);
+}
+
+[data-design="soft"]:not([data-theme="default"])
+  .group\/button[data-variant="default"]:is(:active, [aria-expanded="true"]):not(:focus-visible) {
+  --curve: linear-gradient(rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+[data-design="soft"] .group\/button[data-variant="ghost"][aria-expanded="true"] {
+  background-color: var(--groove);
+  box-shadow: var(--look-sunken);
+}
+
+/* The big round one in the Play drawer stands higher. */
+[data-design="soft"] [data-slot="play-button"]:not(:focus-visible) {
+  background-color: var(--raised);
+  border-color: var(--border);
+}
+
+[data-design="soft"] [data-slot="play-button"]:not(:active, :focus-visible) {
+  box-shadow:
+    inset 0 1px 0 var(--edge-light),
+    0 1px 2px var(--shade),
+    0 10px 28px var(--shade);
+}
+
+/* The background of a chosen option. It is one element that slides from option
+   to option (components/ui/sliding-pill.tsx sets its left and width). */
+[data-slot="sliding-pill"] {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: calc(var(--radius) - 3px);
+  background-color: var(--pill);
+  box-shadow: var(--look-raised);
+}
+
+[data-slot="profile-pill"][data-selected] {
+  border-color: var(--chosen-border);
+  background-color: var(--chosen);
+}
+
+[data-slot="profile-pill"][data-selected]:not([data-dragging], :has(:focus-visible)) {
+  box-shadow: var(--look-raised);
+}
+
+[data-design="soft"] [data-slot="about-mark"] {
+  background-color: var(--raised);
+  box-shadow: var(--look-raised), 0 0 0 1px var(--border);
+}
+
+/* ---- Sunken ---- */
+
+/* A row of options (ToggleGroup without space in between). */
+[data-slot="toggle-group"][data-spacing="0"] {
+  position: relative;
+  padding: 2px;
+  border: 1px solid var(--tray-border);
+  border-radius: var(--radius);
+  background-color: var(--tray);
+  box-shadow: var(--look-sunken);
+}
+
+[data-slot="toggle-group"][data-spacing="0"] > [data-slot="toggle-group-item"] {
+  position: relative; /* on top of the pill */
+  height: 34px;
+  border-radius: calc(var(--radius) - 3px);
+  background-color: transparent;
+  color: var(--muted-foreground);
+}
+
+[data-slot="toggle-group"][data-spacing="0"] > [data-slot="toggle-group-item"]:not(:focus-visible) {
+  border-color: transparent;
+}
+
+[data-slot="toggle-group"][data-spacing="0"] > [data-slot="toggle-group-item"]:is(:hover, [data-pressed]) {
+  color: var(--foreground);
+}
+
+[data-slot="switch"] {
+  background-color: var(--switch-off);
+}
+
+[data-slot="switch"]:not(:focus-visible) {
+  box-shadow: var(--look-switch);
+}
+
+[data-slot="switch"][data-checked] {
+  background-color: var(--primary);
+}
+
+[data-slot="switch"][data-checked]:not(:focus-visible) {
+  box-shadow: var(--look-switch-on);
+}
+
+[data-slot="switch-thumb"] {
+  background-color: var(--knob);
+  box-shadow: var(--look-knob);
+}
+
+[data-slot="input"]:not(:focus-visible, [aria-invalid="true"]),
+[data-slot="emoji-picker"],
+[data-slot="drop-zone"] {
+  box-shadow: var(--look-sunken);
+}
+
+[data-design="soft"] [data-slot="emoji-picker-search-wrapper"] {
+  background-color: transparent; /* or it would cover the shadow */
+}
+
+[data-slot="progress-track"] {
+  box-shadow: inset 0 1px 1px var(--shade-groove);
+}
+
+/* The profiles lie in a tray. In Flat they are pills of their own. */
+[data-design="soft"] [data-slot="profile-strip"] {
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--groove);
+  box-shadow: var(--look-sunken);
+}
+
+[data-design="soft"] [data-slot="profile-pill"]:not([data-selected], :hover) {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/* Switches can be dragged (lib/drag.ts). pan-y: on a touchscreen, up and down
+   still scrolls the page. */
+:is([data-slot="switch"], [data-slot="toggle-group"], [data-slot="tabs-list"]) {
+  touch-action: pan-y;
+}
+
+:is([data-slot="toggle-group"], [data-slot="tabs-list"])[data-dragging],
+:is([data-slot="toggle-group"], [data-slot="tabs-list"])[data-dragging] button,
+[data-slot="switch"][data-dragging] {
+  cursor: grabbing;
+}
+
+/* ---- The tabs at the bottom ---- */
+
+[data-slot="tabs-trigger"][data-active] svg {
+  color: var(--marker);
+}
+
+/* In Flat, the pill is a short line under the chosen tab. */
+[data-design="flat"] [data-slot="tabs-list"] [data-slot="sliding-pill"] {
+  top: auto;
+  bottom: 6px;
+  height: 3px;
+  background-color: transparent;
+}
+
+[data-design="flat"] [data-slot="tabs-list"] [data-slot="sliding-pill"]::after {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 100%;
+  margin: 0 auto;
+  border-radius: 999px;
+  background-color: var(--marker);
+}
+
+[data-design="soft"] [data-slot="tabs-list"] {
+  width: calc(100% - 16px);
+  height: 64px;
+  margin: 8px; /* in line with the cards above */
+  padding: 4px;
+  border-radius: 18px;
+  background-color: var(--groove);
+  box-shadow: var(--look-sunken);
+}
+
+[data-design="soft"] [data-slot="tabs-list"] > [data-slot="tabs-trigger"] {
+  margin: 0;
+  border-radius: 14px;
+}
+
+[data-design="soft"] [data-slot="tabs-trigger"]:is([data-active], :hover) {
+  background-color: transparent;
+}
+
+[data-design="soft"] [data-slot="tabs-list"] [data-slot="sliding-pill"] {
+  top: 4px;
+  bottom: 4px;
+  border-radius: 14px;
+}
+
+/* ---- Sheets and what floats above them ---- */
+
+[data-slot="card"] {
+  box-shadow: var(--look-sheet);
+}
+
+:is(
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"]
+),
+html [data-sonner-toast][data-styled="true"] {
+  box-shadow: var(--look-floating);
+}
+
+/* It comes up from below, so nothing would show a shadow falling down. */
+[data-slot="play-drawer"] {
+  box-shadow:
+    inset 0 1px 0 var(--edge-light),
+    0 -4px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* ---- The pool of light under the pointer ---- */
+
+/* The same elements as LIT in lib/mouseLight.ts. */
+[data-design="soft"]
+  :is(
+    .group\/button:not([data-variant="ghost"], [data-variant="link"]),
+    [data-slot="select-trigger"],
+    [data-slot="switch"],
+    [data-slot="toggle-group"],
+    [data-slot="tabs-list"],
+    [data-slot="sliding-pill"],
+    [data-slot="profile-pill"][data-selected]
+  ) {
+  /* Dark until mouseLight.ts says otherwise. Without this line, a pill would
+     inherit the light of the switch around it, and show it in the wrong spot. */
+  --light: 0;
+  /* Under the border too. Otherwise the light starts over there, as a line. */
+  background-origin: border-box;
+  background-image:
+    radial-gradient(
+      circle var(--light-size, 80px) at var(--light-x, 0) var(--light-y, 0),
+      rgb(var(--glow) / calc(var(--light) * var(--glow-strength))),
+      transparent
+    ),
+    var(--curve, none);
+}
+
+[data-design="soft"] [data-slot="play-button"] {
+  --light-size: 150px;
+}
+
+/* White can't get any brighter, so on white the light shows as a warm tint. */
+[data-design="soft"]:not(.dark)
+  :is(.group\/button, [data-slot="select-trigger"], [data-slot="sliding-pill"], [data-slot="profile-pill"]) {
+  --glow: 255 218 150;
+  --glow-strength: 0.16;
+}
+
+/* These turn gray under the pointer. A tint looks muddy on gray, and gray can
+   get brighter, so here the light is white again. */
+[data-design="soft"]:not(.dark)
+  :is(.group\/button:not([data-variant="destructive"]), [data-slot="select-trigger"]):hover {
+  --glow: 255 252 244;
+  --glow-strength: 0.85;
+}
+
+/* On strong colors, a strong light would hide the text or the knob on top. */
+[data-design="soft"] [data-slot="switch"][data-checked] {
+  --glow-strength: 0.2;
+}
+
+[data-design="soft"]:not([data-theme="default"]) .group\/button[data-variant="default"]:is(*, :hover) {
+  --glow: 255 252 244;
+  --glow-strength: 0.16;
+}

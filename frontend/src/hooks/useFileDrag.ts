@@ -33,7 +33,7 @@ export function useFileDrag(): boolean {
     };
     const onDrop = (event: DragEvent) => {
       if (hasFiles(event)) event.preventDefault();
-      // Tauri supplies paths through the native window drop event.
+      // Go gets the full paths from macOS and sends them as "files_dropped".
       reset();
     };
 

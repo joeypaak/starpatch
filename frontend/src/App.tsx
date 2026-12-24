@@ -1,30 +1,18 @@
 import { useEffect, useState } from "react";
-import {
-  CpuIcon,
-  LayersIcon,
-  PlayIcon,
-  SlidersHorizontalIcon,
-} from "lucide-react";
+import { CpuIcon, LayersIcon, PlayIcon, SlidersHorizontalIcon } from "lucide-react";
 import { toast } from "sonner";
-import {
-  openAboutWindow,
-  subscribeBackendEvents,
-  windowClose,
-  windowMinimize,
-  windowToggleZoom,
-  type ColorScheme,
-  type ThemeMode,
-} from "@/api/client";
+import { openAboutWindow, subscribeBackendEvents } from "@/api/client";
 import { PlayDrawer } from "@/components/PlayDrawer";
 import { ProfileSelect } from "@/components/ProfileSelect";
-import { TrafficLights } from "@/components/TrafficLights";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { SlidingPill } from "@/components/ui/sliding-pill";
 import { Toaster } from "@/components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAppearance } from "@/hooks/useAppearance";
 import { useFileDrag } from "@/hooks/useFileDrag";
-import { useSyncTheme } from "@/hooks/useSyncTheme";
 import { getMessages } from "@/i18n";
+import { showImportToast } from "@/lib/importToast";
 import { AboutWindow } from "@/pages/AboutWindow";
 import { MainPage } from "@/pages/MainPage";
 import { ModsProfilesPage } from "@/pages/ModsProfilesPage";
@@ -32,18 +20,16 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { SystemPage } from "@/pages/SystemPage";
 import { useAppStore, type NavTab } from "@/store/appStore";
 
-const NAV_TABS: readonly NavTab[] = ["mods", "system", "settings"];
+const NAV_TABS = [
+  { value: "mods", icon: LayersIcon, label: "navMods" },
+  { value: "system", icon: CpuIcon, label: "navSystem" },
+  { value: "settings", icon: SlidersHorizontalIcon, label: "navSettings" },
+] as const;
 
-function isAboutWindowMode(): boolean {
-  if (typeof window === "undefined") return false;
-  return new URLSearchParams(window.location.search).get("window") === "about";
-}
-
+/** Both windows load this page. Go adds ?window=about for the About window. */
 export function App() {
-  if (isAboutWindowMode()) {
-    return <AboutWindow />;
-  }
-  return <MainAppShell />;
+  const isAbout = new URLSearchParams(window.location.search).get("window") === "about";
+  return isAbout ? <AboutWindow /> : <MainAppShell />;
 }
 
 function MainAppShell() {
@@ -62,11 +48,9 @@ function MainAppShell() {
     error,
   } = store;
 
-  const theme: ThemeMode = state?.settings.theme ?? "system";
-  const colorScheme: ColorScheme = state?.settings.color_scheme ?? "rosepine";
   const t = getMessages(state?.settings.language ?? "en");
 
-  useSyncTheme(theme, colorScheme);
+  useAppearance(state?.settings ?? null);
 
   useEffect(() => {
     void store.loadState();
@@ -81,8 +65,7 @@ function MainAppShell() {
         setNativeDrag(event.type === "files_entered");
       } else if (event.type === "smapi_install_progress") {
         const message = String(event.payload.message ?? "");
-        const percent =
-          typeof event.payload.percent === "number" ? event.payload.percent : null;
+        const percent = typeof event.payload.percent === "number" ? event.payload.percent : null;
         useAppStore.getState().setSmapiProgress({ message, percent });
       } else if (event.type === "game_exited") {
         const exitCode = Number(event.payload.exit_code ?? 0);
@@ -121,10 +104,7 @@ function MainAppShell() {
                 );
                 return;
               }
-              if (res.imported.length > 0) {
-                toast.success(`Imported ${res.imported.length} mod(s)`);
-              }
-              for (const errMsg of res.errors) toast.error(errMsg);
+              showImportToast(res);
             });
         }
       }
@@ -135,7 +115,6 @@ function MainAppShell() {
     state?.profiles.find((p) => p.id === state.active_profile_id) ?? state?.profiles[0] ?? null;
 
   const isRunning = Boolean(state?.game_state.running);
-  const useCustomTrafficLights = Boolean(state?.status.use_custom_traffic_lights);
   const topPlayDisabled =
     !state ||
     !activeProfile ||
@@ -197,32 +176,13 @@ function MainAppShell() {
     >
       {/* Blended macOS Titlebar + Persistent Profile Picker & Play Bar */}
       <header className="shrink-0 bg-background">
-        {useCustomTrafficLights ? (
-          /* Frameless window mode: custom traffic lights + sibling drag strip */
-          <div className="flex h-11 items-center pl-5">
-            <TrafficLights
-              onClose={() => void windowClose()}
-              onMinimize={() => void windowMinimize()}
-              onZoom={(zoomOnly) => void windowToggleZoom(zoomOnly)}
-            />
-            <div
-              onDoubleClick={() => void windowToggleZoom(true)}
-              data-tauri-drag-region="" className="flex h-full flex-1 items-center justify-center pr-[78px]"
-            >
-              <h1 className="pointer-events-none text-[13.5px] font-semibold tracking-[-0.01em] text-muted-foreground">
-                starpatch <span className="text-starlight">✦</span>
-              </h1>
-            </div>
-          </div>
-        ) : (
-          <div className="native-titlebar flex items-center px-5" data-tauri-drag-region="">
-            <div className="w-[84px] shrink-0" aria-hidden="true" />
-            <h1 className="pointer-events-none flex-1 text-center text-sm font-semibold tracking-[-0.01em] text-muted-foreground">
-              starpatch <span className="text-starlight">✦</span>
-            </h1>
-            <div className="w-[84px] shrink-0" aria-hidden="true" />
-          </div>
-        )}
+        <div className="native-titlebar drag-region flex items-center px-5">
+          <div className="w-[84px] shrink-0" aria-hidden="true" />
+          <h1 className="pointer-events-none flex-1 text-center text-sm font-semibold tracking-[-0.01em] text-muted-foreground">
+            starpatch <span className="text-starlight">✦</span>
+          </h1>
+          <div className="w-[84px] shrink-0" aria-hidden="true" />
+        </div>
 
         <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-4">
           {state && activeProfile ? (
@@ -259,7 +219,7 @@ function MainAppShell() {
           <div className="p-4">
             <section
               role="alert"
-              className="rounded-xl border border-starlight/40 bg-starlight/10 px-4 py-3 text-sm text-[#8a570c] select-text dark:text-[#f6c866]"
+              className="rounded-xl border border-starlight/40 bg-starlight/10 px-4 py-3 text-sm text-starlight-ink select-text"
             >
               <p className="font-semibold">{error.code}</p>
               <p className="mt-0.5 opacity-90">{error.message}</p>
@@ -341,46 +301,20 @@ function MainAppShell() {
         <div className="relative px-3">
           <TabsList
             variant="line"
-            className="grid h-20 w-full grid-cols-3 gap-0 rounded-none bg-transparent pt-2 pb-3 group-data-horizontal/tabs:h-20"
+            className="relative grid h-20 w-full grid-cols-3 gap-0 rounded-none bg-transparent pt-2 pb-3 group-data-horizontal/tabs:h-20"
           >
-            <TabsTrigger
-              value="mods"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground data-active:[&_svg]:text-primary"
-            >
-              <LayersIcon className="size-[22px]" />
-              <span>{t.navMods}</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="system"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground data-active:[&_svg]:text-primary"
-            >
-              <CpuIcon className="size-[22px]" />
-              <span>{t.navSystem}</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="settings"
-              className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground data-active:[&_svg]:text-primary"
-            >
-              <SlidersHorizontalIcon className="size-[22px]" />
-              <span>{t.navSettings}</span>
-            </TabsTrigger>
+            <SlidingPill />
+            {NAV_TABS.map(({ value, icon: Icon, label }) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="mx-1 flex h-full flex-col items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium leading-none after:hidden hover:bg-accent/70 hover:text-foreground data-active:text-foreground"
+              >
+                <Icon className="size-[22px]" />
+                <span>{t[label]}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
-
-          {/* Pure CSS percentage-aligned indicator: zero resize lag, centered short bar */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-3 bottom-1.5 h-[3px]"
-          >
-            <div
-              data-slot="nav-indicator"
-              style={{
-                transform: `translateX(${Math.max(0, NAV_TABS.indexOf(activeTab)) * 100}%)`,
-              }}
-              className="flex h-full w-1/3 justify-center will-change-transform transition-transform duration-[380ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
-            >
-              <span className="h-full w-9 rounded-full bg-primary" />
-            </div>
-          </div>
         </div>
       </nav>
 
@@ -407,7 +341,7 @@ function MainAppShell() {
         </PlayDrawer>
       )}
 
-      <Toaster position="bottom-center" theme={theme} richColors />
+      <Toaster position="bottom-center" theme={state?.settings.theme} richColors />
     </Tabs>
   );
 }

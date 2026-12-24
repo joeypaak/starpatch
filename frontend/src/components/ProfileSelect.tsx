@@ -38,7 +38,7 @@ export function ProfileSelect({
       <SelectTrigger
         size={size}
         aria-label={ariaLabel ?? t.profile}
-        className={cn("bg-card", className)}
+        className={className}
       >
         <SelectValue className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
           {active?.emoji && (

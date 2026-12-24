@@ -13,7 +13,8 @@ export default defineConfig({
   },
   server: {
     host: "127.0.0.1",
-    port: 1420,
+    // `wails3 dev` sets this, so that it knows where to find us.
+    port: Number(process.env.WAILS_VITE_PORT) || 1420,
     strictPort: true,
   },
   test: {

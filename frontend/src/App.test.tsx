@@ -1,4 +1,4 @@
-import "@/test/mockDesktop";
+import { backendError } from "@/test/mockDesktop";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { toast } from "sonner";
@@ -23,14 +23,15 @@ function makeState(overrides?: Partial<AppState>): AppState {
       smapi_path: "/tmp/Stardew/Contents/MacOS/StardewModdingAPI",
       vanilla_executable: "/tmp/Stardew/Contents/MacOS/StardewValley-original",
       smapi_log_path: "/tmp/SMAPI-latest.txt",
-      use_custom_traffic_lights: true,
     },
     settings: {
       schema_version: 1,
       game_dir_override: null,
       include_smapi_builtins: true,
       theme: "system",
-      color_scheme: "rosepine",
+      color_scheme: "default",
+      design: "soft",
+      animations: "vivid",
       language: "en",
       show_in_menu_bar: false,
       dismissed_first_run_import: true,
@@ -90,32 +91,25 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("renders main launcher, switches across all four tabs, and updates settings", { timeout: 20_000 }, async () => {
+  it("renders main launcher, switches across all three tabs, and updates settings", { timeout: 20_000 }, async () => {
     const baseState = makeState();
-    const updateSettingsMock = vi.fn().mockImplementation(async (patch) => ({
-      ok: true,
-      data: makeState({
-        settings: { ...baseState.settings, ...patch },
-      }),
-    }));
-    const minimizeMock = vi.fn().mockResolvedValue({ ok: true, data: { minimized: true } });
-    const openAboutMock = vi
-      .fn()
-      .mockResolvedValue({ ok: true, data: { opened: true, reused: false } });
-    const duplicateProfileMock = vi.fn().mockResolvedValue({ ok: true, data: baseState });
-    const selectProfileMock = vi.fn().mockImplementation(async (profileId: string) => ({
-      ok: true,
-      data: makeState({ active_profile_id: profileId }),
-    }));
+    let savedSettings = baseState.settings;
+    const updateSettingsMock = vi.fn().mockImplementation(async (patch) => {
+      savedSettings = { ...savedSettings, ...patch };
+      return makeState({ settings: savedSettings });
+    });
+    const openAboutMock = vi.fn().mockResolvedValue(undefined);
+    const duplicateProfileMock = vi.fn().mockResolvedValue(baseState);
+    const selectProfileMock = vi.fn().mockImplementation(async (profileId: string) =>
+      makeState({ active_profile_id: profileId }));
 
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
-        update_settings: updateSettingsMock,
-        window_minimize: minimizeMock,
-        open_about_window: openAboutMock,
-        duplicate_profile: duplicateProfileMock,
-        select_profile: selectProfileMock,
+        GetAppState: vi.fn().mockResolvedValue(baseState),
+        UpdateSettings: updateSettingsMock,
+        OpenAbout: openAboutMock,
+        DuplicateProfile: duplicateProfileMock,
+        SelectProfile: selectProfileMock,
       },
     };
 
@@ -125,12 +119,6 @@ describe("App", () => {
       </VirtuosoMockContext.Provider>,
     );
 
-    // Custom traffic lights wired through API bridge
-    fireEvent.click(await screen.findByRole("button", { name: /minimize window/i }));
-    await waitFor(() => {
-      expect(minimizeMock).toHaveBeenCalled();
-    });
-
     // Starts on Mods tab (no Play tab) with always-visible Play drawer peek handle
     expect(await screen.findByPlaceholderText(/search mods/i)).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /^play$/i })).not.toBeInTheDocument();
@@ -138,9 +126,7 @@ describe("App", () => {
     const navTabList = screen.getByRole("tablist");
     expect(navTabList).toHaveClass("group-data-horizontal/tabs:h-20");
     expect(navTabList).not.toHaveClass("group-data-horizontal/tabs:h-8");
-    const navIndicator = document.querySelector('[data-slot="nav-indicator"]');
-    expect(navIndicator).toBeInTheDocument();
-    expect(navIndicator).toHaveStyle({ transform: "translateX(0%)" });
+    expect(screen.getByRole("tab", { name: /^mods$/i })).toHaveAttribute("aria-selected", "true");
 
     // Open the Play drawer via the bottom peek handle, verify MainPage hero Play button, then hide it
     const peekButton = screen.getByRole("button", { name: /open play drawer/i });
@@ -211,7 +197,7 @@ describe("App", () => {
     // Switch to System tab
     fireEvent.click(screen.getByRole("tab", { name: /^system$/i }));
     expect(await screen.findByText(/detected \(steam\)/i)).toBeInTheDocument();
-    expect(navIndicator).toHaveStyle({ transform: "translateX(100%)" });
+    expect(screen.getByRole("tab", { name: /^system$/i })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(screen.getByRole("button", { name: /detected paths/i }));
     expect(await screen.findByText("/tmp/Stardew/Contents/MacOS/StardewModdingAPI")).toBeInTheDocument();
 
@@ -223,12 +209,12 @@ describe("App", () => {
       expect(updateSettingsMock).toHaveBeenCalledWith({ show_in_menu_bar: true });
     });
 
-    // Default color scheme is Rosé Pine
-    expect(document.documentElement.dataset.theme).toBe("rosepine");
+    // The scheme from the settings, before we choose another
+    expect(document.documentElement.dataset.theme).toBe("default");
 
-    for (const scheme of ["everforest", "nord"]) {
+    for (const [scheme, name] of [["rosepine", "Rosé Pine"], ["nord", "Nord"], ["default", "Default"]]) {
       fireEvent.click(screen.getByRole("combobox", { name: /color scheme/i }));
-      const option = await screen.findByRole("option", { name: new RegExp(scheme, "i") });
+      const option = await screen.findByRole("option", { name });
       fireEvent.pointerDown(option);
       fireEvent.mouseDown(option);
       fireEvent.pointerUp(option);
@@ -247,6 +233,19 @@ describe("App", () => {
       expect(document.documentElement.classList.contains("dark")).toBe(true);
     });
 
+    // Design and animations are separate choices, and leave the colors alone.
+    expect(document.documentElement.dataset.design).toBe("soft");
+    expect(document.documentElement.dataset.motion).toBe("vivid");
+    fireEvent.click(screen.getByRole("button", { name: /^flat$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^reduced$/i }));
+    await waitFor(() => {
+      expect(updateSettingsMock).toHaveBeenCalledWith({ design: "flat" });
+      expect(updateSettingsMock).toHaveBeenCalledWith({ animations: "reduced" });
+      expect(document.documentElement.dataset.design).toBe("flat");
+      expect(document.documentElement.dataset.motion).toBe("reduced");
+    });
+    expect(document.documentElement.dataset.theme).toBe("default");
+
     // Click About button inside Settings to open the About window
     fireEvent.click(screen.getByRole("button", { name: /^about$/i }));
     await waitFor(() => {
@@ -264,12 +263,12 @@ describe("App", () => {
         ...baseState,
         game_state: { running: true, profile_id: "modded", pid: 123 },
       });
-      const launchMock = vi.fn().mockResolvedValue({ ok: true, data: runningState });
+      const launchMock = vi.fn().mockResolvedValue(runningState);
       const t = getMessages(language);
       window.mockDesktop = {
         api: {
-          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
-          launch_profile: launchMock,
+          GetAppState: vi.fn().mockResolvedValue(baseState),
+          LaunchProfile: launchMock,
         },
       };
 
@@ -344,8 +343,8 @@ describe("App", () => {
       const launchMock = vi.fn();
       window.mockDesktop = {
         api: {
-          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: disabledState }),
-          launch_profile: launchMock,
+          GetAppState: vi.fn().mockResolvedValue(disabledState),
+          LaunchProfile: launchMock,
         },
       };
 
@@ -373,16 +372,13 @@ describe("App", () => {
         unique_ids: ["Test.SeasonalBuildings"],
       };
       const importMock = vi.fn().mockResolvedValue({
-        ok: true,
-        data: {
-          result: { imported: [newMod], replaced: [], conflicts: [], errors: [] },
-          state: makeState({ mods: [...baseState.mods, newMod] }),
-        },
+        result: { imported: [newMod], replaced: [], conflicts: [], errors: [] },
+        state: makeState({ mods: [...baseState.mods, newMod] }),
       });
       window.mockDesktop = {
         api: {
-          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
-          import_mod_paths: importMock,
+          GetAppState: vi.fn().mockResolvedValue(baseState),
+          ImportModPaths: importMock,
         },
       };
 
@@ -423,21 +419,18 @@ describe("App", () => {
 
   it("saves profile order through the bridge and shares it across the strip and pickers", async () => {
     let savedState = makeState();
-    const getStateMock = vi.fn().mockImplementation(async () => ({
-      ok: true,
-      data: savedState,
-    }));
+    const getStateMock = vi.fn().mockImplementation(async () => savedState);
     const reorderMock = vi.fn().mockImplementation(async (ids: string[]) => {
       savedState = {
         ...savedState,
         profiles: ids.map((id) => savedState.profiles.find((profile) => profile.id === id)!),
       };
-      return { ok: true, data: savedState };
+      return savedState;
     });
     window.mockDesktop = {
       api: {
-        get_app_state: getStateMock,
-        reorder_profiles: reorderMock,
+        GetAppState: getStateMock,
+        ReorderProfiles: reorderMock,
       },
     };
     const { unmount } = render(<App />);
@@ -466,11 +459,11 @@ describe("App", () => {
       .toEqual(["modded", "vanilla"]);
   });
 
-  it("preserves missing-command diagnostics from an older desktop backend", async () => {
+  it("says which method is missing when the bindings are out of date", async () => {
     const baseState = makeState();
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
+        GetAppState: vi.fn().mockResolvedValue(baseState),
       },
     };
     render(<App />);
@@ -479,8 +472,8 @@ describe("App", () => {
     await act(async () => {
       expect(await useAppStore.getState().reorderProfiles(["modded", "vanilla"])).toEqual({
         ok: false,
-        code: "UNKNOWN_COMMAND",
-        error: "Backend command not found: reorder_profiles",
+        code: "IPC_FAILED",
+        error: "Backend method not found: ReorderProfiles",
       });
     });
 
@@ -494,34 +487,28 @@ describe("App", () => {
     const updatedMod = { ...baseState.mods[0], version: "3.0.0" };
     const importMock = vi.fn()
       .mockResolvedValueOnce({
-        ok: true,
-        data: {
-          result: {
-            imported: [],
-            replaced: [],
-            errors: [],
-            conflicts: [{
-              source_path: path,
-              incoming_name: "Content Patcher",
-              existing_mod_id: "ContentPatcher",
-              existing_name: "Content Patcher",
-              conflicting_unique_ids: ["Pathoschild.ContentPatcher"],
-            }],
-          },
-          state: baseState,
+        result: {
+          imported: [],
+          replaced: [],
+          errors: [],
+          conflicts: [{
+            source_path: path,
+            incoming_name: "Content Patcher",
+            existing_mod_id: "ContentPatcher",
+            existing_name: "Content Patcher",
+            conflicting_unique_ids: ["Pathoschild.ContentPatcher"],
+          }],
         },
+        state: baseState,
       })
       .mockResolvedValueOnce({
-        ok: true,
-        data: {
-          result: { imported: [], replaced: [updatedMod], conflicts: [], errors: [] },
-          state: makeState({ mods: [updatedMod] }),
-        },
+        result: { imported: [], replaced: [updatedMod], conflicts: [], errors: [] },
+        state: makeState({ mods: [updatedMod] }),
       });
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
-        import_mod_paths: importMock,
+        GetAppState: vi.fn().mockResolvedValue(baseState),
+        ImportModPaths: importMock,
       },
     };
     render(
@@ -553,26 +540,20 @@ describe("App", () => {
     const baseState = makeState();
     const toastError = vi.spyOn(toast, "error");
     const importMock = vi.fn()
+      .mockRejectedValueOnce(backendError("IMPORT_FAILED", "Could not read the dropped archive"))
       .mockResolvedValueOnce({
-        ok: false,
-        error: { code: "IMPORT_FAILED", message: "Could not read the dropped archive" },
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        data: {
-          result: {
-            imported: [],
-            replaced: [],
-            conflicts: [],
-            errors: ["No manifest.json found in the dropped folder"],
-          },
-          state: baseState,
+        result: {
+          imported: [],
+          replaced: [],
+          conflicts: [],
+          errors: ["No manifest.json found in the dropped folder"],
         },
+        state: baseState,
       });
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
-        import_mod_paths: importMock,
+        GetAppState: vi.fn().mockResolvedValue(baseState),
+        ImportModPaths: importMock,
       },
     };
     render(<App />);
@@ -598,8 +579,8 @@ describe("App", () => {
     const importMock = vi.fn();
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
-        import_mod_paths: importMock,
+        GetAppState: vi.fn().mockResolvedValue(makeState()),
+        ImportModPaths: importMock,
       },
     };
     render(<App />);
@@ -642,17 +623,15 @@ describe("App", () => {
 
     try {
       const baseState = makeState();
-      const setEmojiMock = vi.fn().mockImplementation(async (profileId: string, emoji: string | null) => ({
-        ok: true,
-        data: makeState({
+      const setEmojiMock = vi.fn().mockImplementation(async (profileId: string, emoji: string) =>
+        makeState({
           profiles: baseState.profiles.map((p) => (p.id === profileId ? { ...p, emoji } : p)),
-        }),
-      }));
+        }));
 
       window.mockDesktop = {
         api: {
-          get_app_state: vi.fn().mockResolvedValue({ ok: true, data: baseState }),
-          set_profile_emoji: setEmojiMock,
+          GetAppState: vi.fn().mockResolvedValue(baseState),
+          SetProfileEmoji: setEmojiMock,
         },
       };
 
@@ -691,14 +670,13 @@ describe("App", () => {
 
   it("renders the dedicated About window when launched with ?window=about", async () => {
     window.history.replaceState({}, "", "/?window=about");
-    const showAboutMock = vi.fn().mockResolvedValue({ ok: true, data: { shown: true } });
-    const closeAboutMock = vi.fn().mockResolvedValue({ ok: true, data: { closed: true } });
+    const showAboutMock = vi.fn().mockResolvedValue(undefined);
+    const closeAboutMock = vi.fn().mockResolvedValue(undefined);
     window.mockDesktop = {
       api: {
-        show_about_window: showAboutMock,
-        get_about_state: vi.fn().mockResolvedValue({ ok: true, data: makeState() }),
-        close_about_window: closeAboutMock,
+        GetAboutState: vi.fn().mockResolvedValue(makeState()),
       },
+      window: { Show: showAboutMock, Close: closeAboutMock },
     };
 
     render(
@@ -709,11 +687,10 @@ describe("App", () => {
 
     await waitFor(() => expect(showAboutMock).toHaveBeenCalledOnce());
     expect(await screen.findByText("v0.1.0")).toBeInTheDocument();
-    expect(screen.getByText("Tauri · React · Rust")).toBeInTheDocument();
+    expect(screen.getByText("Wails · React · Go")).toBeInTheDocument();
     expect(screen.getByText(/detected \(steam\)/i)).toBeInTheDocument();
     expect(screen.getByText(/^installed$/i)).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /minimize window/i })).not.toBeInTheDocument();
 
     // Live theme/language sync event from Settings in main window
     act(() => {
@@ -721,7 +698,13 @@ describe("App", () => {
         new CustomEvent("starpatch:event", {
           detail: {
             type: "settings_updated",
-            payload: { theme: "dark", color_scheme: "nord", language: "ko" },
+            payload: {
+              ...makeState().settings,
+              theme: "dark",
+              color_scheme: "nord",
+              design: "flat",
+              language: "ko",
+            },
           },
         }),
       );
@@ -729,37 +712,14 @@ describe("App", () => {
     await waitFor(() => {
       expect(document.documentElement.classList.contains("dark")).toBe(true);
       expect(document.documentElement.dataset.theme).toBe("nord");
+      expect(document.documentElement.dataset.design).toBe("flat");
       expect(screen.getByText("Starpatch 정보")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /close window/i }));
+    fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => {
       expect(closeAboutMock).toHaveBeenCalled();
     });
-  });
-
-  it("omits custom traffic lights when host uses native AppKit window controls", async () => {
-    const nativeState = makeState({
-      status: {
-        ...makeState().status,
-        use_custom_traffic_lights: false,
-      },
-    });
-    window.mockDesktop = {
-      api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: nativeState }),
-      },
-    };
-
-    render(
-      <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 68 }}>
-        <App />
-      </VirtuosoMockContext.Provider>,
-    );
-
-    expect(await screen.findByRole("button", { name: /^play$/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /close window/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /minimize window/i })).not.toBeInTheDocument();
   });
 
   it("truncates long profile names inside the select trigger and dropdown menu", async () => {
@@ -775,7 +735,7 @@ describe("App", () => {
 
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({ ok: true, data: longState }),
+        GetAppState: vi.fn().mockResolvedValue(longState),
       },
     };
 
@@ -804,10 +764,7 @@ describe("App", () => {
   it("renders an alert when the backend bridge returns an error", async () => {
     window.mockDesktop = {
       api: {
-        get_app_state: vi.fn().mockResolvedValue({
-          ok: false,
-          error: { code: "STATE_LOAD_FAILED", message: "Permission denied" },
-        }),
+        GetAppState: vi.fn().mockRejectedValue(backendError("STATE_LOAD_FAILED", "Permission denied")),
       },
     };
 

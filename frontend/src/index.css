@@ -1,12 +1,63 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "./styles/design.css";
+@import "./styles/motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Rosé Pine Dawn (Light, default) — https://rosepinetheme.com/palette */
+/* Default (Light): warm paper, ink blue, and an ochre star. The colors of our other
+ * app, Sokgi (frontend/src/styles/tokens.css), whose see-through borders are solid here. */
 :root,
+:root[data-theme="default"] {
+  color-scheme: light;
+  --background: #fbfaf7;
+  --foreground: #1f1d1a;
+  --card: #ffffff;
+  --card-foreground: #1f1d1a;
+  --popover: #ffffff;
+  --popover-foreground: #1f1d1a;
+  --primary: #2f5fb3;
+  --primary-foreground: #ffffff;
+  --secondary: #f1efea;
+  --secondary-foreground: #1f1d1a;
+  --muted: #f1efea;
+  --muted-foreground: #5c574f;
+  --accent: #ebe8e1;
+  --accent-foreground: #1f1d1a;
+  --destructive: #d2443b;
+  --border: #dcdad6;
+  --input: #ceccc7;
+  --ring: rgba(47, 95, 179, 0.38);
+  --starlight: #c98a42;
+  --radius: 0.75rem;
+}
+
+/* Default (Dark): warm graphite. */
+.dark,
+.dark[data-theme="default"] {
+  color-scheme: dark;
+  --background: #22211f;
+  --foreground: #ede8df;
+  --card: #2b2a27;
+  --card-foreground: #ede8df;
+  --popover: #2d2c29;
+  --popover-foreground: #ede8df;
+  --primary: #8fb3e8;
+  --primary-foreground: #1c1b19;
+  --secondary: #383633;
+  --secondary-foreground: #ede8df;
+  --muted: #383633;
+  --muted-foreground: #a9a399;
+  --accent: #3b3936;
+  --accent-foreground: #ede8df;
+  --destructive: #e5675f;
+  --border: #3f3d39;
+  --input: #4d4b47;
+  --ring: rgba(143, 179, 232, 0.42);
+  --starlight: #c98a42;
+}
+
+/* Rosé Pine Dawn (Light) — https://rosepinetheme.com/palette */
 :root[data-theme="rosepine"] {
   color-scheme: light;
   --background: #faf4ed;
@@ -28,11 +79,9 @@
   --input: #cecacd;
   --ring: rgba(40, 105, 131, 0.38);
   --starlight: #ea9d34;
-  --radius: 0.75rem;
 }
 
-/* Rosé Pine Main (Dark, default) — https://rosepinetheme.com/palette */
-.dark,
+/* Rosé Pine Main (Dark) — https://rosepinetheme.com/palette */
 .dark[data-theme="rosepine"] {
   color-scheme: dark;
   --background: #191724;
@@ -204,15 +253,29 @@
   --starlight: #ebcb8b;
 }
 
+/* Text of warnings, on a thin layer of starlight. */
+:root {
+  --starlight-ink: #8a570c;
+}
+
+.dark {
+  --starlight-ink: #f6c866;
+}
+
 .native-titlebar {
   height: var(--titlebar-height, 28px);
   margin-bottom: 8px;
 }
 
+/* Dragging here moves the window. Wails looks for this variable. */
+.drag-region {
+  --wails-draggable: drag;
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist Variable", system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -233,6 +296,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-starlight: var(--starlight);
+  --color-starlight-ink: var(--starlight-ink);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

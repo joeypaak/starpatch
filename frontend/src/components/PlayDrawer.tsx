@@ -12,11 +12,11 @@ import {
   animate,
   motion,
   useMotionValue,
-  useReducedMotion,
   useTransform,
   type AnimationPlaybackControls,
 } from "motion/react";
 import type { Messages } from "@/i18n";
+import { useReducedMotion } from "@/lib/motion";
 
 const DRAWER_HEIGHT_RATIO = 0.82;
 const FALLBACK_VIEWPORT_HEIGHT = 600;
@@ -124,7 +124,7 @@ export function PlayDrawer({
       stopAnimation();
       const transition = prefersReducedMotionRef.current
         ? { duration: 0 }
-        : { duration: 0.32, ease: [0.16, 1, 0.3, 1] as const };
+        : { duration: 0.28, ease: [0.3, 0.9, 0.3, 1] as const };
       const controls = animate(y, targetY, transition);
       animationRef.current = controls;
       void controls.then(() => {
@@ -373,7 +373,7 @@ export function PlayDrawer({
         data-slot="play-drawer"
         style={{ y }}
         onPointerDown={handleDrawerPointerDown}
-        className="fixed inset-x-0 bottom-0 z-50 flex h-[82%] max-h-[82%] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card shadow-[0_-4px_24px_rgba(0,0,0,0.12)]"
+        className="fixed inset-x-0 bottom-0 z-50 flex h-[82%] max-h-[82%] flex-col overflow-hidden rounded-t-2xl border-t border-border bg-card"
       >
         <button
           ref={handleRef}
@@ -394,7 +394,7 @@ export function PlayDrawer({
               <motion.span
                 aria-hidden="true"
                 style={{ opacity: runningDotOpacity }}
-                className="absolute right-full mr-2 size-1.5 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
+                className="absolute right-full mr-2 size-1.5 animate-pulse rounded-full bg-primary"
               />
             )}
             <span

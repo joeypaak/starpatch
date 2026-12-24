@@ -1,6 +1,7 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import type { ApiResponse, BackendEvent } from "./types";
+// The bridge between the React UI and Go. Together with client.ts, this is the
+// only place that knows about Wails.
+import { Events } from "@wailsio/runtime";
+import type { ApiErrorDetail, BackendEvent } from "./types";
 
 export class BridgeError extends Error {
   readonly code: string;
@@ -12,31 +13,27 @@ export class BridgeError extends Error {
   }
 }
 
-export async function invokeCommand<T>(command: string, ...args: unknown[]): Promise<T> {
-  let response: ApiResponse<T>;
+/**
+ * Waits for a call to Go. If Go returned an app.Error, Wails puts its code and
+ * message in the "cause" of the JavaScript error. Other errors come from Wails
+ * itself, for example when the method doesn't exist.
+ *
+ * The generated types have `string` where ours have "light" | "dark" and so on,
+ * so the caller says which of our types the answer is.
+ */
+export async function call<T>(result: Promise<unknown>): Promise<T> {
   try {
-    response = await invoke<ApiResponse<T>>(command, { args });
+    return (await result) as T;
   } catch (error) {
-    throw new BridgeError("IPC_FAILED", String(error));
+    const cause = error instanceof Error ? (error.cause as Partial<ApiErrorDetail> | null) : null;
+    if (typeof cause?.code === "string" && typeof cause.message === "string") {
+      throw new BridgeError(cause.code, cause.message);
+    }
+    throw new BridgeError("IPC_FAILED", error instanceof Error ? error.message : String(error));
   }
-  if (!response || typeof response.ok !== "boolean") {
-    throw new BridgeError("INVALID_RESPONSE", `Malformed response from command: ${command}`);
-  }
-  if (!response.ok) {
-    throw new BridgeError(response.error.code, response.error.message);
-  }
-  return response.data;
 }
 
-export function subscribeBackendEvents(
-  listener: (event: BackendEvent) => void,
-): () => void {
-  let active = true;
-  const ready = listen<BackendEvent>("starpatch:event", ({ payload }) => {
-    if (active) listener(payload);
-  }).catch((error) => console.error("Backend event subscription failed", error));
-  return () => {
-    active = false;
-    void ready.then((stop) => stop?.());
-  };
+/** Calls listener for every event from Go, until the returned function is called. */
+export function subscribeBackendEvents(listener: (event: BackendEvent) => void): () => void {
+  return Events.On("starpatch:event", (event: { data: BackendEvent }) => listener(event.data));
 }

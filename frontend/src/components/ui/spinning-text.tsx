@@ -6,7 +6,8 @@ import {
   type Variants,
 } from "motion/react"
 
-import { cn } from "@/lib/utils"
+import { useReducedMotion } from "@/lib/motion"
+import { cn } from "cn"
 
 interface SpinningTextProps extends ComponentPropsWithoutRef<"div"> {
   children: string | string[]
@@ -56,6 +57,7 @@ export function SpinningText({
     children = children.join("")
   }
 
+  const reducedMotion = useReducedMotion()
   const letters = children.split("")
   letters.push(" ")
 
@@ -76,7 +78,7 @@ export function SpinningText({
   }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reducedMotion ? "always" : "never"}>
       <motion.div
         className={cn("relative", className)}
         style={{
