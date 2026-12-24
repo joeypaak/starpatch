@@ -1,12 +1,63 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "./styles/design.css";
+@import "./styles/motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Rosé Pine Dawn (Light, default) — https://rosepinetheme.com/palette */
+/* Default (Light): warm paper, ink blue, and an ochre star. The colors of our other
+ * app, Sokgi (frontend/src/styles/tokens.css), whose see-through borders are solid here. */
 :root,
+:root[data-theme="default"] {
+  color-scheme: light;
+  --background: #fbfaf7;
+  --foreground: #1f1d1a;
+  --card: #ffffff;
+  --card-foreground: #1f1d1a;
+  --popover: #ffffff;
+  --popover-foreground: #1f1d1a;
+  --primary: #2f5fb3;
+  --primary-foreground: #ffffff;
+  --secondary: #f1efea;
+  --secondary-foreground: #1f1d1a;
+  --muted: #f1efea;
+  --muted-foreground: #5c574f;
+  --accent: #ebe8e1;
+  --accent-foreground: #1f1d1a;
+  --destructive: #d2443b;
+  --border: #dcdad6;
+  --input: #ceccc7;
+  --ring: rgba(47, 95, 179, 0.38);
+  --starlight: #c98a42;
+  --radius: 0.75rem;
+}
+
+/* Default (Dark): warm graphite. */
+.dark,
+.dark[data-theme="default"] {
+  color-scheme: dark;
+  --background: #22211f;
+  --foreground: #ede8df;
+  --card: #2b2a27;
+  --card-foreground: #ede8df;
+  --popover: #2d2c29;
+  --popover-foreground: #ede8df;
+  --primary: #8fb3e8;
+  --primary-foreground: #1c1b19;
+  --secondary: #383633;
+  --secondary-foreground: #ede8df;
+  --muted: #383633;
+  --muted-foreground: #a9a399;
+  --accent: #3b3936;
+  --accent-foreground: #ede8df;
+  --destructive: #e5675f;
+  --border: #3f3d39;
+  --input: #4d4b47;
+  --ring: rgba(143, 179, 232, 0.42);
+  --starlight: #c98a42;
+}
+
+/* Rosé Pine Dawn (Light) — https://rosepinetheme.com/palette */
 :root[data-theme="rosepine"] {
   color-scheme: light;
   --background: #faf4ed;
@@ -28,11 +79,9 @@
   --input: #cecacd;
   --ring: rgba(40, 105, 131, 0.38);
   --starlight: #ea9d34;
-  --radius: 0.75rem;
 }
 
-/* Rosé Pine Main (Dark, default) — https://rosepinetheme.com/palette */
-.dark,
+/* Rosé Pine Main (Dark) — https://rosepinetheme.com/palette */
 .dark[data-theme="rosepine"] {
   color-scheme: dark;
   --background: #191724;
@@ -43,11 +92,11 @@
   --popover-foreground: #e0def4;
   --primary: #ebbcba;
   --primary-foreground: #191724;
-  --secondary: #21202e;
+  --secondary: #26233a;
   --secondary-foreground: #e0def4;
-  --muted: #21202e;
+  --muted: #26233a;
   --muted-foreground: #908caa;
-  --accent: #26233a;
+  --accent: #403d52;
   --accent-foreground: #e0def4;
   --destructive: #eb6f92;
   --border: #403d52;
@@ -80,6 +129,11 @@
   --starlight: #dfa000;
 }
 
+/* The light olive fill needs dark ink for small selection marks. */
+:root[data-theme="everforest"]:not(.dark) {
+  --select-check-foreground: #232a2e;
+}
+
 /* Everforest Dark Medium — https://github.com/sainnhe/everforest */
 .dark[data-theme="everforest"] {
   color-scheme: dark;
@@ -95,11 +149,11 @@
   --secondary-foreground: #d3c6aa;
   --muted: #3d484d;
   --muted-foreground: #9da9a0;
-  --accent: #475258;
+  --accent: #4f585e;
   --accent-foreground: #d3c6aa;
   --destructive: #e67e80;
   --border: #475258;
-  --input: #4f585e;
+  --input: #56635f;
   --ring: rgba(167, 192, 128, 0.42);
   --starlight: #dbbc7f;
 }
@@ -135,13 +189,13 @@
   --foreground: #ebdbb2;
   --card: #3c3836;
   --card-foreground: #ebdbb2;
-  --popover: #504945;
+  --popover: #3c3836;
   --popover-foreground: #ebdbb2;
   --primary: #fe8019;
   --primary-foreground: #282828;
-  --secondary: #32302f;
+  --secondary: #504945;
   --secondary-foreground: #ebdbb2;
-  --muted: #32302f;
+  --muted: #504945;
   --muted-foreground: #a89984;
   --accent: #504945;
   --accent-foreground: #ebdbb2;
@@ -152,10 +206,76 @@
   --starlight: #fabd2f;
 }
 
+/* Nord Snow Storm with Polar Night text and Frost accents. */
+:root[data-theme="nord"] {
+  color-scheme: light;
+  --background: #e5e9f0;
+  --foreground: #2e3440;
+  --card: #eceff4;
+  --card-foreground: #2e3440;
+  --popover: #eceff4;
+  --popover-foreground: #2e3440;
+  --primary: #405e82;
+  --primary-foreground: #eceff4;
+  --secondary: #d8dee9;
+  --secondary-foreground: #3b4252;
+  --muted: #d8dee9;
+  --muted-foreground: #4c566a;
+  --accent: #c5d6e4;
+  --accent-foreground: #2e3440;
+  --destructive: #983f50;
+  --border: #c2ccdb;
+  --input: #a9b8cc;
+  --ring: rgba(94, 129, 172, 0.48);
+  --starlight: #5e81ac;
+}
+
+.dark[data-theme="nord"] {
+  color-scheme: dark;
+  --background: #2e3440;
+  --foreground: #eceff4;
+  --card: #3b4252;
+  --card-foreground: #eceff4;
+  --popover: #3b4252;
+  --popover-foreground: #eceff4;
+  --primary: #88c0d0;
+  --primary-foreground: #2e3440;
+  --secondary: #434c5e;
+  --secondary-foreground: #e5e9f0;
+  --muted: #434c5e;
+  --muted-foreground: #d8dee9;
+  --accent: #4c566a;
+  --accent-foreground: #eceff4;
+  --destructive: #e6959f;
+  --border: #4c566a;
+  --input: #65738c;
+  --ring: rgba(136, 192, 208, 0.48);
+  --starlight: #ebcb8b;
+}
+
+/* Text of warnings, on a thin layer of starlight. */
+:root {
+  --starlight-ink: #8a570c;
+}
+
+.dark {
+  --starlight-ink: #f6c866;
+}
+
+.native-titlebar {
+  height: var(--titlebar-height, 28px);
+  margin-bottom: 8px;
+}
+
+/* Dragging here moves the window. Wails looks for this variable. */
+.drag-region {
+  --wails-draggable: drag;
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist Variable", system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -176,6 +296,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-starlight: var(--starlight);
+  --color-starlight-ink: var(--starlight-ink);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

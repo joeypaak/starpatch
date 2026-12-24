@@ -1,22 +1,21 @@
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
+import { cn } from "cn";
 import { toast } from "sonner";
 import {
   closeAboutWindow,
-  getAppState,
+  getAboutState,
+  showAboutWindow,
   subscribeBackendEvents,
   type AppState,
-  type ColorScheme,
-  type LanguageCode,
   type PlatformName,
-  type ThemeMode,
+  type Settings,
 } from "@/api/client";
-import { TrafficLights } from "@/components/TrafficLights";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { Card } from "@/components/ui/card";
 import { Toaster } from "@/components/ui/sonner";
-import { useSyncTheme } from "@/hooks/useSyncTheme";
+import { useAppearance } from "@/hooks/useAppearance";
 import { getMessages } from "@/i18n";
 
 const PLATFORM_LABELS: Record<PlatformName, string> = {
@@ -25,30 +24,27 @@ const PLATFORM_LABELS: Record<PlatformName, string> = {
   linux: "Linux",
 };
 
-const RUNTIME_STACK = "pywebview · React · Python";
+const RUNTIME_STACK = "Wails · React · Go";
 
 export function AboutWindow() {
-  const [state, setState] = useState<AppState | null>(null);
-  const [theme, setTheme] = useState<ThemeMode>("system");
-  const [colorScheme, setColorScheme] = useState<ColorScheme>("rosepine");
-  const [language, setLanguage] = useState<LanguageCode>("en");
+  const [state, setState] = useState<Pick<AppState, "settings" | "status"> | null>(null);
+  const [ready, setReady] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  useSyncTheme(theme, colorScheme);
-  const t = getMessages(language);
+  useAppearance(state?.settings ?? null);
+  const t = getMessages(state?.settings.language ?? "en");
 
   useEffect(() => {
     let active = true;
-    void getAppState()
+    void getAboutState()
       .then((loaded) => {
-        if (!active) return;
-        setState(loaded);
-        setTheme(loaded.settings.theme);
-        setColorScheme(loaded.settings.color_scheme);
-        setLanguage(loaded.settings.language);
+        if (active) setState(loaded);
       })
       .catch(() => {
-        // Keep fallback metadata visible even if bridge call fails.
+        // Show fallback metadata if the settings file cannot be read.
+      })
+      .finally(() => {
+        if (active) setReady(true);
       });
     return () => {
       active = false;
@@ -56,24 +52,18 @@ export function AboutWindow() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
+    // A hidden WKWebView can throttle animation frames. Force layout before showing it.
+    document.documentElement.getBoundingClientRect();
+    void showAboutWindow().catch((error) => console.error("Could not show About", error));
+  }, [ready]);
+
+  useEffect(() => {
     return subscribeBackendEvents((event) => {
       if (event.type === "settings_updated") {
-        const nextTheme = event.payload.theme;
-        if (nextTheme === "system" || nextTheme === "light" || nextTheme === "dark") {
-          setTheme(nextTheme);
-        }
-        const nextScheme = event.payload.color_scheme;
-        if (
-          nextScheme === "rosepine" ||
-          nextScheme === "everforest" ||
-          nextScheme === "gruvbox"
-        ) {
-          setColorScheme(nextScheme);
-        }
-        const nextLang = event.payload.language;
-        if (nextLang === "en" || nextLang === "ko") {
-          setLanguage(nextLang);
-        }
+        // Go sends all settings, each time one of them changes.
+        const settings = event.payload as unknown as Settings;
+        setState((old) => old && { ...old, settings });
       }
     });
   }, []);
@@ -90,7 +80,6 @@ export function AboutWindow() {
 
   const version = state?.status.app_version ?? "0.1.0";
   const platformLabel = state ? PLATFORM_LABELS[state.status.platform] : "macOS";
-  const useCustomTrafficLights = state?.status.use_custom_traffic_lights ?? true;
 
   const gameStatusLabel = !state
     ? t.checking
@@ -103,6 +92,21 @@ export function AboutWindow() {
     : state.status.smapi_installed
       ? t.installed
       : t.notInstalled;
+
+  const details: { label: string; value: string; found?: boolean }[] = [
+    { label: t.aboutPlatform, value: platformLabel },
+    { label: t.aboutRuntime, value: RUNTIME_STACK },
+    {
+      label: t.aboutStardewStatus,
+      value: gameStatusLabel,
+      found: state?.status.game_found ?? false,
+    },
+    {
+      label: t.aboutSmapiStatus,
+      value: smapiStatusLabel,
+      found: state?.status.smapi_installed ?? false,
+    },
+  ];
 
   const handleCopyInfo = async () => {
     const summary = [
@@ -127,30 +131,22 @@ export function AboutWindow() {
     <div className="flex h-full flex-col overflow-hidden bg-background text-foreground select-none">
       {/* Blended Titlebar */}
       <header className="shrink-0">
-        {useCustomTrafficLights ? (
-          <div className="flex h-11 items-center pl-4">
-            <TrafficLights closeOnly onClose={() => void closeAboutWindow()} />
-            <div className="pywebview-drag-region flex h-full flex-1 items-center justify-center pr-[74px]">
-              <span className="pointer-events-none text-xs font-medium text-muted-foreground">
-                {t.aboutStarpatch}
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="flex h-[52px] items-center px-4" data-tauri-drag-region="">
-            <div className="w-[74px] shrink-0" aria-hidden="true" />
-            <span className="pointer-events-none flex-1 text-center text-xs font-medium text-muted-foreground">
-              {t.aboutStarpatch}
-            </span>
-            <div className="w-[74px] shrink-0" aria-hidden="true" />
-          </div>
-        )}
+        <div className="native-titlebar drag-region flex items-center px-4">
+          <div className="w-[74px] shrink-0" aria-hidden="true" />
+          <span className="pointer-events-none flex-1 text-center text-xs font-medium text-muted-foreground">
+            {t.aboutStarpatch}
+          </span>
+          <div className="w-[74px] shrink-0" aria-hidden="true" />
+        </div>
       </header>
 
       {/* Main About Content */}
       <main className="flex min-h-0 flex-1 flex-col items-center justify-between px-6 pt-2 pb-6">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20">
+          <div
+            data-slot="about-mark"
+            className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20"
+          >
             <SparklesIcon className="size-7 text-starlight" />
           </div>
 
@@ -164,53 +160,25 @@ export function AboutWindow() {
             </Badge>
             <span className="text-xs text-muted-foreground">{t.aboutSubtitle}</span>
           </div>
-
-          <p className="mt-3 max-w-[268px] text-xs leading-relaxed text-muted-foreground">
-            {t.aboutTagline}
-          </p>
         </div>
 
         {/* App & Environment Details */}
-        <section
-          aria-label={t.aboutStarpatch}
-          className="w-full overflow-hidden rounded-xl border bg-card text-xs"
-        >
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <span className="text-muted-foreground">{t.aboutPlatform}</span>
-            <span className="font-medium">{platformLabel}</span>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <span className="text-muted-foreground">{t.aboutRuntime}</span>
-            <span className="font-medium">{RUNTIME_STACK}</span>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <span className="text-muted-foreground">{t.aboutStardewStatus}</span>
-            <span
-              className={
-                state?.status.game_found
-                  ? "font-medium text-primary"
-                  : "font-medium text-muted-foreground"
-              }
-            >
-              {gameStatusLabel}
-            </span>
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <span className="text-muted-foreground">{t.aboutSmapiStatus}</span>
-            <span
-              className={
-                state?.status.smapi_installed
-                  ? "font-medium text-primary"
-                  : "font-medium text-muted-foreground"
-              }
-            >
-              {smapiStatusLabel}
-            </span>
-          </div>
-        </section>
+        <Card role="region" aria-label={t.aboutStarpatch} className="w-full divide-y text-xs">
+          {details.map(({ label, value, found }) => (
+            <div key={label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-muted-foreground">{label}</span>
+              <span
+                className={cn(
+                  "font-medium",
+                  found && "text-primary",
+                  found === false && "text-muted-foreground",
+                )}
+              >
+                {value}
+              </span>
+            </div>
+          ))}
+        </Card>
 
         {/* Actions */}
         <div className="flex w-full justify-center">
@@ -220,13 +188,17 @@ export function AboutWindow() {
             onClick={() => void handleCopyInfo()}
             className="gap-1.5 px-4"
           >
-            {copied ? <CheckIcon className="size-3.5 text-primary" /> : <CopyIcon className="size-3.5" />}
+            {copied ? (
+              <CheckIcon className="size-3.5 text-primary" />
+            ) : (
+              <CopyIcon className="size-3.5" />
+            )}
             {t.aboutCopyInfo}
           </Button>
         </div>
       </main>
 
-      <Toaster position="bottom-center" theme={theme} richColors />
+      <Toaster position="bottom-center" theme={state?.settings.theme} richColors />
     </div>
   );
 }

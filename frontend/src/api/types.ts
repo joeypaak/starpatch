@@ -1,7 +1,10 @@
 export type PlatformName = "macos" | "windows" | "linux";
 export type GameInstallSource = "steam" | "gog" | "custom" | "none";
 export type ThemeMode = "system" | "light" | "dark";
-export type ColorScheme = "rosepine" | "everforest" | "gruvbox";
+/** "soft" is Soft 3D: raised buttons, lit by the mouse. */
+export type Design = "soft" | "flat";
+export type Animations = "vivid" | "reduced";
+export type ColorScheme = "default" | "rosepine" | "everforest" | "gruvbox" | "nord";
 export type LanguageCode = "en" | "ko";
 export type RevealPathKind = "game" | "library" | "staging" | "app_data" | "smapi_log";
 
@@ -18,7 +21,6 @@ export interface AppStatus {
   smapi_path: string | null;
   vanilla_executable: string | null;
   smapi_log_path: string;
-  use_custom_traffic_lights: boolean;
 }
 
 export interface Settings {
@@ -27,6 +29,8 @@ export interface Settings {
   include_smapi_builtins: boolean;
   theme: ThemeMode;
   color_scheme: ColorScheme;
+  design: Design;
+  animations: Animations;
   language: LanguageCode;
   show_in_menu_bar: boolean;
   dismissed_first_run_import: boolean;
@@ -111,10 +115,6 @@ export interface ApiErrorDetail {
   code: string;
   message: string;
 }
-
-export type ApiResponse<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ApiErrorDetail };
 
 export interface BackendEvent<TPayload = Record<string, unknown>> {
   type: string;

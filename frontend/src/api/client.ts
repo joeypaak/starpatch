@@ -1,18 +1,19 @@
-import { invokeCommand, subscribeBackendEvents } from "./transport";
-import type {
-  AppState,
-  AppStatus,
-  ImportResult,
-  RevealPathKind,
-  Settings,
-} from "./types";
+// What the UI can ask of Go: one function for each method of app.Service and
+// desktop.Windows. Wails generates frontend/bindings from them (`make bindings`).
+import { Window } from "@wailsio/runtime";
+import * as Service from "../../bindings/github.com/joeypaak/starpatch/internal/app/service";
+import * as Windows from "../../bindings/github.com/joeypaak/starpatch/internal/desktop/windows";
+import { call } from "./transport";
+import type { AppState, ImportResult, RevealPathKind, Settings } from "./types";
 
-export { BridgeError } from "./transport";
+export { BridgeError, subscribeBackendEvents } from "./transport";
 export type {
+  Animations,
   AppState,
   AppStatus,
   BackendEvent,
   ColorScheme,
+  Design,
   GameInstallSource,
   GameState,
   ImportConflict,
@@ -28,120 +29,118 @@ export type {
   ThemeMode,
 } from "./types";
 
-export function getAppStatus(): Promise<AppStatus> {
-  return invokeCommand<AppStatus>("get_app_status");
-}
-
 export function getAppState(): Promise<AppState> {
-  return invokeCommand<AppState>("get_app_state");
+  return call(Service.GetAppState());
 }
 
 export function selectProfile(profileId: string): Promise<AppState> {
-  return invokeCommand<AppState>("select_profile", profileId);
+  return call(Service.SelectProfile(profileId));
 }
 
 export function createProfile(name: string, emoji?: string | null): Promise<AppState> {
-  return invokeCommand<AppState>("create_profile", name, emoji ?? null);
+  return call(Service.CreateProfile(name, emoji ?? ""));
 }
 
 export function renameProfile(profileId: string, name: string): Promise<AppState> {
-  return invokeCommand<AppState>("rename_profile", profileId, name);
+  return call(Service.RenameProfile(profileId, name));
 }
 
 export function setProfileEmoji(profileId: string, emoji: string | null): Promise<AppState> {
-  return invokeCommand<AppState>("set_profile_emoji", profileId, emoji);
+  return call(Service.SetProfileEmoji(profileId, emoji ?? ""));
 }
 
 export function reorderProfiles(profileIds: string[]): Promise<AppState> {
-  return invokeCommand<AppState>("reorder_profiles", profileIds);
+  return call(Service.ReorderProfiles(profileIds));
 }
 
 export function duplicateProfile(profileId: string): Promise<AppState> {
-  return invokeCommand<AppState>("duplicate_profile", profileId);
+  return call(Service.DuplicateProfile(profileId));
 }
 
 export function deleteProfile(profileId: string): Promise<AppState> {
-  return invokeCommand<AppState>("delete_profile", profileId);
+  return call(Service.DeleteProfile(profileId));
 }
 
 export function toggleMod(profileId: string, modId: string, enabled: boolean): Promise<AppState> {
-  return invokeCommand<AppState>("toggle_mod", profileId, modId, enabled);
+  return call(Service.ToggleMod(profileId, modId, enabled));
 }
 
-export function enableMissingDependencies(
-  profileId: string,
-  modId?: string,
-): Promise<AppState> {
-  return invokeCommand<AppState>("enable_missing_dependencies", profileId, modId ?? null);
+export function enableMissingDependencies(profileId: string, modId?: string): Promise<AppState> {
+  return call(Service.EnableMissingDependencies(profileId, modId ?? ""));
 }
 
 export function pickAndImportMod(
   mode: "archive" | "folder",
 ): Promise<{ cancelled: boolean; result: ImportResult | null; state: AppState | null }> {
-  return invokeCommand("pick_and_import_mod", mode);
+  return call(Service.PickAndImportMod(mode));
 }
 
 export function importModPaths(
   paths: string[],
   replaceExisting = false,
 ): Promise<{ result: ImportResult; state: AppState }> {
-  return invokeCommand("import_mod_paths", paths, replaceExisting);
+  return call(Service.ImportModPaths(paths, replaceExisting));
 }
 
 export function importExistingDefaultMods(): Promise<{ result: ImportResult; state: AppState }> {
-  return invokeCommand("import_existing_default_mods");
+  return call(Service.ImportExistingDefaultMods());
 }
 
 export function dismissFirstRunImport(): Promise<AppState> {
-  return invokeCommand<AppState>("dismiss_first_run_import");
+  return call(Service.DismissFirstRunImport());
 }
 
 export function removeMod(modId: string): Promise<AppState> {
-  return invokeCommand<AppState>("remove_mod", modId);
+  return call(Service.RemoveMod(modId));
 }
 
 export function launchProfile(profileId?: string): Promise<AppState> {
-  return invokeCommand<AppState>("launch_profile", profileId ?? null);
+  return call(Service.LaunchProfile(profileId ?? ""));
 }
 
 export function pickGameDir(): Promise<{ cancelled: boolean; state: AppState | null }> {
-  return invokeCommand("pick_game_dir");
+  return call(Service.PickGameDir());
 }
 
 export function resetGameDir(): Promise<AppState> {
-  return invokeCommand<AppState>("reset_game_dir");
+  return call(Service.ResetGameDir());
 }
 
 export function installSmapi(): Promise<{ version: string; state: AppState }> {
-  return invokeCommand("install_smapi");
+  return call(Service.InstallSMAPI());
 }
 
-export function revealPath(kind: RevealPathKind): Promise<{ opened: string }> {
-  return invokeCommand("reveal_path", kind);
+export function revealPath(kind: RevealPathKind): Promise<void> {
+  return call(Service.RevealPath(kind));
 }
 
-export function updateSettings(patch: Partial<Settings>): Promise<AppState> {
-  return invokeCommand<AppState>("update_settings", patch);
+export function updateSettings(
+  patch: Partial<
+    Omit<Settings, "schema_version" | "game_dir_override" | "dismissed_first_run_import">
+  >,
+): Promise<AppState> {
+  return call(Service.UpdateSettings(patch));
 }
 
-export function windowClose(): Promise<{ closed: boolean }> {
-  return invokeCommand("window_close");
+export function getAboutState(): Promise<Pick<AppState, "settings" | "status">> {
+  return call(Service.GetAboutState());
 }
 
-export function windowMinimize(): Promise<{ minimized: boolean }> {
-  return invokeCommand("window_minimize");
+export function getTitlebarHeight(): Promise<number> {
+  return call(Windows.TitlebarHeight());
 }
 
-export function windowToggleZoom(zoomOnly = false): Promise<{ toggled: boolean }> {
-  return invokeCommand("window_toggle_zoom", zoomOnly);
+export function openAboutWindow(): Promise<void> {
+  return call(Windows.OpenAbout());
 }
 
-export function openAboutWindow(): Promise<{ opened: boolean; reused: boolean }> {
-  return invokeCommand("open_about_window");
+// `Window` is the window that this page is in.
+
+export async function showAboutWindow(): Promise<void> {
+  await call(Window.Show());
+  await call(Window.Focus());
 }
 
-export function closeAboutWindow(): Promise<{ closed: boolean }> {
-  return invokeCommand("close_about_window");
+export function closeAboutWindow(): Promise<void> {
+  return call(Window.Close());
 }
-
-export { subscribeBackendEvents };

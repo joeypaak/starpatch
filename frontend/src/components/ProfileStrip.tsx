@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   closestCenter,
   DndContext,
@@ -26,7 +26,6 @@ import {
   SmilePlusIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import type { Profile } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -38,7 +37,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { Messages } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { useReducedMotion } from "@/lib/motion";
+import { cn } from "cn";
 
 function SortableProfilePill({
   profile,
@@ -72,17 +72,20 @@ function SortableProfilePill({
     <div
       ref={setNodeRef}
       role="listitem"
+      data-slot="profile-pill"
       data-profile-id={profile.id}
+      data-selected={selected ? "" : undefined}
+      data-dragging={isDragging ? "" : undefined}
       style={{
         // Keep each pill's natural size instead of scaling it to the drop target.
         transform: CSS.Translate.toString(transform),
         transition,
       }}
       className={cn(
-        "relative flex h-9 shrink-0 items-center rounded-full border pr-1 pl-1",
+        "relative flex h-9 shrink-0 items-center rounded-full border pr-1 pl-1 transition-colors has-[[data-slot=dropdown-menu-trigger]:focus-visible]:ring-2 has-[[data-slot=dropdown-menu-trigger]:focus-visible]:ring-ring",
         selected
-          ? "border-primary/45 bg-primary/14 text-foreground"
-          : "border-border bg-card text-muted-foreground",
+          ? "text-foreground" // styles/design.css has the colors
+          : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:bg-accent/70 hover:text-foreground",
         isDragging && "z-10 shadow-md ring-2 ring-primary/30",
       )}
     >
@@ -129,6 +132,8 @@ export function ProfileStrip({
 }) {
   const [openMenuProfileId, setOpenMenuProfileId] = useState<string | null>(null);
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [scrollFade, setScrollFade] = useState({ left: false, right: false });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -140,6 +145,31 @@ export function ProfileStrip({
       (a, b) => (order.get(a.id) ?? profiles.length) - (order.get(b.id) ?? profiles.length),
     );
   }, [profiles, pendingOrder]);
+  const updateScrollFade = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setScrollFade((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right },
+    );
+  }, []);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    updateScrollFade();
+    const observer = new ResizeObserver(updateScrollFade);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [orderedProfiles, updateScrollFade]);
+  const scrollMask =
+    scrollFade.left && scrollFade.right
+      ? "linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent)"
+      : scrollFade.left
+        ? "linear-gradient(to right, transparent, black 28px)"
+        : scrollFade.right
+          ? "linear-gradient(to right, black calc(100% - 28px), transparent)"
+          : undefined;
   const saving = pendingOrder !== null;
   const profileName = (id: string | number) =>
     profiles.find((profile) => profile.id === id)?.name ?? String(id);
@@ -197,98 +227,107 @@ export function ProfileStrip({
       }}
     >
       <div className="flex shrink-0 items-center gap-2">
-        <div
-          role="list"
-          aria-label={t.profileOrder}
-          aria-busy={saving}
-          className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1"
-        >
-          <SortableContext
-            items={orderedProfiles.map((profile) => profile.id)}
-            strategy={horizontalListSortingStrategy}
+        <div data-slot="profile-strip" className="flex min-w-0 flex-1">
+          <div
+            ref={scrollRef}
+            role="list"
+            aria-label={t.profileOrder}
+            aria-busy={saving}
+            onScroll={updateScrollFade}
+            style={
+              scrollMask
+                ? { maskImage: scrollMask, WebkitMaskImage: scrollMask }
+                : undefined
+            }
+            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-1"
           >
-            {orderedProfiles.map((profile) => {
-              const isSelected = profile.id === activeProfileId;
-              return (
-                <SortableProfilePill
-                  key={profile.id}
-                  profile={profile}
-                  selected={isSelected}
-                  disabled={saving || profiles.length < 2}
-                  t={t}
-                >
-                  <DropdownMenu
-                    modal={false}
-                    open={isSelected && openMenuProfileId === profile.id}
-                    onOpenChange={(nextOpen, eventDetails) => {
-                      if (!isSelected) {
-                        eventDetails.cancel();
-                        if (nextOpen) {
-                          setOpenMenuProfileId(null);
-                          onSelectProfile(profile.id);
-                        }
-                        return;
-                      }
-                      setOpenMenuProfileId(nextOpen ? profile.id : null);
-                    }}
+            <SortableContext
+              items={orderedProfiles.map((profile) => profile.id)}
+              strategy={horizontalListSortingStrategy}
+            >
+              {orderedProfiles.map((profile) => {
+                const isSelected = profile.id === activeProfileId;
+                return (
+                  <SortableProfilePill
+                    key={profile.id}
+                    profile={profile}
+                    selected={isSelected}
+                    disabled={saving || profiles.length < 2}
+                    t={t}
                   >
-                    <DropdownMenuTrigger
-                      title={profile.name}
-                      disabled={saving}
-                      className="group/pill inline-flex h-full items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                    >
-                      {profile.emoji && (
-                        <span aria-hidden="true" className="shrink-0 leading-none">
-                          {profile.emoji}
-                        </span>
-                      )}
-                      <span className="max-w-[130px] truncate">{profile.name}</span>
-                      <span className="text-xs opacity-70 tabular-nums">
-                        {profile.is_builtin ? "·" : profile.enabled_mod_ids.length}
-                      </span>
-                      {isSelected && (
-                        <ChevronDownIcon className="size-3 opacity-60 transition-transform duration-200 group-hover/pill:opacity-90 group-data-[popup-open]/pill:rotate-180 group-data-[popup-open]/pill:opacity-100" />
-                      )}
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-44">
-                      <DropdownMenuItem
-                        disabled={profile.is_builtin}
-                        onClick={() => onRenameProfile(profile)}
-                      >
-                        <PencilIcon className="size-4" />
-                        {t.renameProfile}
-                      </DropdownMenuItem>
-                      {onEditEmoji && (
-                        <DropdownMenuItem onClick={() => onEditEmoji(profile)}>
-                          <SmilePlusIcon className="size-4" />
-                          {t.setProfileEmoji}
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuItem
-                        onClick={async () => {
-                          if (await onDuplicateProfile(profile.id)) {
-                            toast.success(`Duplicated "${profile.name}"`);
+                    <DropdownMenu
+                      modal={false}
+                      open={isSelected && openMenuProfileId === profile.id}
+                      onOpenChange={(nextOpen, eventDetails) => {
+                        if (!isSelected) {
+                          eventDetails.cancel();
+                          if (nextOpen) {
+                            setOpenMenuProfileId(null);
+                            onSelectProfile(profile.id);
                           }
-                        }}
+                          return;
+                        }
+                        setOpenMenuProfileId(nextOpen ? profile.id : null);
+                      }}
+                    >
+                      <DropdownMenuTrigger
+                        title={profile.name}
+                        disabled={saving}
+                        className="group/pill inline-flex h-full items-center gap-1.5 rounded-full pr-2.5 pl-1 text-[13px] font-medium outline-none disabled:opacity-50"
                       >
-                        <CopyPlusIcon className="size-4" />
-                        {t.duplicateProfile}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        disabled={profile.is_builtin}
-                        onClick={() => onDeleteProfile(profile)}
-                      >
-                        <Trash2Icon className="size-4" />
-                        {t.deleteProfile}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </SortableProfilePill>
-              );
-            })}
-          </SortableContext>
+                        {profile.emoji && (
+                          <span aria-hidden="true" className="shrink-0 leading-none">
+                            {profile.emoji}
+                          </span>
+                        )}
+                        <span className="max-w-[130px] truncate">{profile.name}</span>
+                        <span className="text-xs opacity-70 tabular-nums">
+                          {profile.is_builtin ? "·" : profile.enabled_mod_ids.length}
+                        </span>
+                        {isSelected && (
+                          <ChevronDownIcon className="size-3 opacity-60 transition-transform duration-200 group-hover/pill:opacity-90 group-data-[popup-open]/pill:rotate-180 group-data-[popup-open]/pill:opacity-100" />
+                        )}
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-44">
+                        <DropdownMenuItem
+                          disabled={profile.is_builtin}
+                          onClick={() => onRenameProfile(profile)}
+                        >
+                          <PencilIcon className="size-4" />
+                          {t.renameProfile}
+                        </DropdownMenuItem>
+                        {onEditEmoji && (
+                          <DropdownMenuItem onClick={() => onEditEmoji(profile)}>
+                            <SmilePlusIcon className="size-4" />
+                            {t.setProfileEmoji}
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          onClick={async () => {
+                            if (await onDuplicateProfile(profile.id)) {
+                              toast.success(`Duplicated "${profile.name}"`);
+                            }
+                          }}
+                        >
+                          <CopyPlusIcon className="size-4" />
+                          {t.duplicateProfile}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={profile.is_builtin}
+                          onClick={() => onDeleteProfile(profile)}
+                        >
+                          <Trash2Icon className="size-4" />
+                          {t.deleteProfile}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </SortableProfilePill>
+                );
+              })}
+            </SortableContext>
+          </div>
         </div>
         <Button
           size="icon"

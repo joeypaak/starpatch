@@ -1,5 +1,7 @@
 import { InfoIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
-import type { ColorScheme, LanguageCode, Settings, ThemeMode } from "@/api/client";
+import type { ColorScheme, LanguageCode, Settings } from "@/api/client";
+import { Choice } from "@/components/Choice";
+import { Section, SettingRow } from "@/components/Section";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -9,47 +11,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Messages } from "@/i18n";
 
-const LANGUAGE_LABELS: Record<LanguageCode, string> = {
+const LANGUAGES: Record<LanguageCode, string> = {
   en: "English",
   ko: "한국어",
 };
 
-const COLOR_SCHEME_OPTIONS: readonly {
-  id: ColorScheme;
-  swatches: readonly [string, string, string];
-}[] = [
-  { id: "rosepine", swatches: ["#191724", "#ebbcba", "#31748f"] },
-  { id: "everforest", swatches: ["#2d353b", "#a7c080", "#dbbc7f"] },
-  { id: "gruvbox", swatches: ["#282828", "#fe8019", "#fabd2f"] },
-];
+/** The name of each scheme (a key of Messages) and three of its colors. */
+const COLOR_SCHEMES = {
+  default: { label: "colorSchemeDefault", swatches: ["#22211f", "#8fb3e8", "#c98a42"] },
+  rosepine: { label: "colorSchemeRosepine", swatches: ["#191724", "#ebbcba", "#31748f"] },
+  everforest: { label: "colorSchemeEverforest", swatches: ["#2d353b", "#a7c080", "#dbbc7f"] },
+  gruvbox: { label: "colorSchemeGruvbox", swatches: ["#282828", "#fe8019", "#fabd2f"] },
+  nord: { label: "colorSchemeNord", swatches: ["#2e3440", "#88c0d0", "#a3be8c"] },
+} as const satisfies Record<ColorScheme, { label: keyof Messages; swatches: readonly string[] }>;
 
-function getColorSchemeLabel(scheme: ColorScheme, t: Messages): string {
-  switch (scheme) {
-    case "everforest":
-      return t.colorSchemeEverforest;
-    case "gruvbox":
-      return t.colorSchemeGruvbox;
-    case "rosepine":
-    default:
-      return t.colorSchemeRosepine;
-  }
-}
-
-function ColorSwatch({ colors }: { colors: readonly [string, string, string] }) {
+function SchemeName({ scheme, t }: { scheme: ColorScheme; t: Messages }) {
+  const { label, swatches } = COLOR_SCHEMES[scheme];
   return (
-    <span className="inline-flex items-center -space-x-1" aria-hidden="true">
-      {colors.map((hex) => (
-        <span
-          key={hex}
-          className="size-2.5 rounded-full ring-1 ring-border"
-          style={{ backgroundColor: hex }}
-        />
-      ))}
+    <span className="inline-flex items-center gap-2">
+      <span className="inline-flex items-center -space-x-1" aria-hidden="true">
+        {swatches.map((color) => (
+          <span
+            key={color}
+            className="size-2.5 rounded-full ring-1 ring-border"
+            style={{ backgroundColor: color }}
+          />
+        ))}
+      </span>
+      <span>{t[label]}</span>
     </span>
   );
 }
@@ -70,174 +62,135 @@ export function SettingsPage({
   return (
     <ScrollArea className="h-full w-full">
       <div className="w-full max-w-full space-y-5 px-5 py-5">
-        {/* Appearance */}
-        <section className="space-y-2">
-          <h2 className="px-1 text-xs font-medium text-muted-foreground">
-            {t.settingsAppearance}
-          </h2>
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center justify-between gap-4 px-4 py-4">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium">{t.settingsColorScheme}</p>
-                <p className="text-xs text-muted-foreground">{t.settingsColorSchemeDesc}</p>
-              </div>
-              <Select
-                value={settings.color_scheme}
-                onValueChange={(val) => {
-                  if (val === "rosepine" || val === "everforest" || val === "gruvbox") {
-                    onUpdateSettings({ color_scheme: val });
-                  }
-                }}
-              >
-                <SelectTrigger
-                  size="default"
-                  aria-label={t.settingsColorScheme}
-                  className="w-[164px] bg-card"
-                >
-                  <SelectValue>
-                    {(() => {
-                      const activeOption =
-                        COLOR_SCHEME_OPTIONS.find((opt) => opt.id === settings.color_scheme) ??
-                        COLOR_SCHEME_OPTIONS[0];
-                      return (
-                        <span className="inline-flex items-center gap-2">
-                          <ColorSwatch colors={activeOption.swatches} />
-                          <span>{getColorSchemeLabel(activeOption.id, t)}</span>
-                        </span>
-                      );
-                    })()}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent align="end" alignItemWithTrigger={false}>
-                  {COLOR_SCHEME_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.id} value={opt.id}>
-                      <span className="inline-flex items-center gap-2">
-                        <ColorSwatch colors={opt.swatches} />
-                        <span>{getColorSchemeLabel(opt.id, t)}</span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Separator />
-            <div className="flex items-center justify-between gap-4 px-4 py-4">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium">{t.settingsTheme}</p>
-                <p className="text-xs text-muted-foreground">{t.settingsThemeDesc}</p>
-              </div>
-              <ToggleGroup
-                value={[settings.theme]}
-                multiple={false}
-                variant="outline"
-                size="default"
-                spacing={0}
-                onValueChange={(vals) => {
-                  const next = vals[0] as ThemeMode | undefined;
-                  if (next) onUpdateSettings({ theme: next });
-                }}
-                aria-label={t.settingsTheme}
-              >
-                <ToggleGroupItem value="system" className="gap-1.5 text-xs">
-                  <MonitorIcon className="size-3.5" />
-                  {t.themeSystem}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="light" className="gap-1.5 text-xs">
-                  <SunIcon className="size-3.5" />
-                  {t.themeLight}
-                </ToggleGroupItem>
-                <ToggleGroupItem value="dark" className="gap-1.5 text-xs">
-                  <MoonIcon className="size-3.5" />
-                  {t.themeDark}
-                </ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-          </div>
-        </section>
+        <Section title={t.settingsAppearance}>
+          <SettingRow title={t.settingsColorScheme} description={t.settingsColorSchemeDesc}>
+            <Select
+              value={settings.color_scheme}
+              onValueChange={(scheme) => {
+                if (scheme) onUpdateSettings({ color_scheme: scheme });
+              }}
+            >
+              <SelectTrigger aria-label={t.settingsColorScheme} className="w-[164px]">
+                <SelectValue>
+                  <SchemeName scheme={settings.color_scheme} t={t} />
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end" alignItemWithTrigger={false}>
+                {(Object.keys(COLOR_SCHEMES) as ColorScheme[]).map((scheme) => (
+                  <SelectItem key={scheme} value={scheme}>
+                    <SchemeName scheme={scheme} t={t} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingRow>
+          <SettingRow title={t.settingsTheme} description={t.settingsThemeDesc}>
+            <Choice
+              label={t.settingsTheme}
+              value={settings.theme}
+              onChange={(theme) => onUpdateSettings({ theme })}
+              options={[
+                {
+                  value: "system",
+                  content: (
+                    <>
+                      <MonitorIcon className="size-3.5" />
+                      {t.themeSystem}
+                    </>
+                  ),
+                },
+                {
+                  value: "light",
+                  content: (
+                    <>
+                      <SunIcon className="size-3.5" />
+                      {t.themeLight}
+                    </>
+                  ),
+                },
+                {
+                  value: "dark",
+                  content: (
+                    <>
+                      <MoonIcon className="size-3.5" />
+                      {t.themeDark}
+                    </>
+                  ),
+                },
+              ]}
+            />
+          </SettingRow>
+          <SettingRow title={t.settingsDesign} description={t.settingsDesignDesc}>
+            <Choice
+              label={t.settingsDesign}
+              value={settings.design}
+              onChange={(design) => onUpdateSettings({ design })}
+              options={[
+                { value: "soft", content: t.designSoft },
+                { value: "flat", content: t.designFlat },
+              ]}
+            />
+          </SettingRow>
+          <SettingRow title={t.settingsAnimations} description={t.settingsAnimationsDesc}>
+            <Choice
+              label={t.settingsAnimations}
+              value={settings.animations}
+              onChange={(animations) => onUpdateSettings({ animations })}
+              options={[
+                { value: "vivid", content: t.animationsVivid },
+                { value: "reduced", content: t.animationsReduced },
+              ]}
+            />
+          </SettingRow>
+        </Section>
 
-        {/* Language */}
-        <section className="space-y-2">
-          <h2 className="px-1 text-xs font-medium text-muted-foreground">
-            {t.settingsLanguageSection}
-          </h2>
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center justify-between gap-4 px-4 py-4">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium">{t.settingsLanguage}</p>
-                <p className="text-xs text-muted-foreground">{t.settingsLanguageDesc}</p>
-              </div>
-              <Select
-                value={settings.language}
-                onValueChange={(val) => {
-                  if (val === "en" || val === "ko") {
-                    onUpdateSettings({ language: val });
-                  }
-                }}
-              >
-                <SelectTrigger
-                  size="default"
-                  aria-label={t.settingsLanguage}
-                  className="w-[150px] bg-card"
-                >
-                  <SelectValue>{LANGUAGE_LABELS[settings.language]}</SelectValue>
-                </SelectTrigger>
-                <SelectContent align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="en">{LANGUAGE_LABELS.en}</SelectItem>
-                  <SelectItem value="ko">{LANGUAGE_LABELS.ko}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </section>
+        <Section title={t.settingsLanguageSection}>
+          <SettingRow title={t.settingsLanguage} description={t.settingsLanguageDesc}>
+            <Select
+              value={settings.language}
+              onValueChange={(language) => {
+                if (language) onUpdateSettings({ language });
+              }}
+            >
+              <SelectTrigger aria-label={t.settingsLanguage} className="w-[150px]">
+                <SelectValue>{LANGUAGES[settings.language]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end" alignItemWithTrigger={false}>
+                <SelectItem value="en">{LANGUAGES.en}</SelectItem>
+                <SelectItem value="ko">{LANGUAGES.ko}</SelectItem>
+              </SelectContent>
+            </Select>
+          </SettingRow>
+        </Section>
 
-        {/* macOS Menu Bar */}
-        <section className="space-y-2">
-          <h2 className="px-1 text-xs font-medium text-muted-foreground">
-            {t.settingsMacosSection}
-          </h2>
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center justify-between gap-4 px-4 py-4">
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-sm font-medium">{t.settingsMenuBar}</p>
-                <p className="text-xs text-muted-foreground">{t.settingsMenuBarDesc}</p>
-              </div>
-              <Switch
-                checked={settings.show_in_menu_bar}
-                onCheckedChange={(checked) => onUpdateSettings({ show_in_menu_bar: checked })}
-                aria-label={t.settingsMenuBar}
-              />
-            </div>
-          </div>
-        </section>
+        <Section title={t.settingsMacosSection}>
+          <SettingRow title={t.settingsMenuBar} description={t.settingsMenuBarDesc}>
+            <Switch
+              checked={settings.show_in_menu_bar}
+              onCheckedChange={(checked) => onUpdateSettings({ show_in_menu_bar: checked })}
+              aria-label={t.settingsMenuBar}
+            />
+          </SettingRow>
+        </Section>
 
-        {/* About */}
-        <section className="space-y-2">
-          <h2 className="px-1 text-xs font-medium text-muted-foreground">
-            {t.settingsAboutSection}
-          </h2>
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center justify-between gap-4 px-4 py-4">
-              <div className="min-w-0 space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium">{t.aboutStarpatch}</p>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    v{appVersion}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">{t.aboutStarpatchDesc}</p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onOpenAbout}
-                className="shrink-0 gap-1.5"
-              >
-                <InfoIcon className="size-3.5" />
-                {t.aboutOpenButton}
-              </Button>
-            </div>
-          </div>
-        </section>
+        <Section title={t.settingsAboutSection}>
+          <SettingRow
+            title={
+              <span className="flex items-center gap-2">
+                {t.aboutStarpatch}
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  v{appVersion}
+                </span>
+              </span>
+            }
+            description={t.aboutStarpatchDesc}
+          >
+            <Button variant="outline" size="sm" onClick={onOpenAbout}>
+              <InfoIcon className="size-3.5" />
+              {t.aboutOpenButton}
+            </Button>
+          </SettingRow>
+        </Section>
       </div>
     </ScrollArea>
   );

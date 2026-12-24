@@ -1,15 +1,10 @@
-import {
-  AlertTriangleIcon,
-  DownloadIcon,
-  FolderSearchIcon,
-  PlayIcon,
-} from "lucide-react";
+import { AlertTriangleIcon, DownloadIcon, FolderSearchIcon, PlayIcon } from "lucide-react";
 import type { AppState, Profile } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SpinningText } from "@/components/ui/spinning-text";
 import type { Messages } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import type { NavTab } from "@/store/appStore";
 
 const RUNNING_TEXT_RINGS = [
@@ -63,20 +58,21 @@ export function MainPage({
 
         <div className="relative flex size-48 shrink-0 items-center justify-center">
           <Button
+            data-slot="play-button"
             variant="outline"
             size="icon"
             disabled={playDisabled}
             aria-label={isRunning ? t.running : isVanilla ? t.playVanilla : t.launchGame}
             onClick={onLaunch}
             className={cn(
-              "rounded-full border-border bg-muted/40 p-0 text-foreground shadow-sm duration-500 ease-out hover:border-foreground/20 hover:bg-muted/70 motion-reduce:transition-none dark:border-border dark:bg-muted/40 dark:hover:bg-muted/70",
+              "rounded-full border-border bg-muted/40 p-0 text-foreground hover:border-foreground/20 hover:bg-muted/70 dark:border-border dark:bg-muted/40 dark:hover:bg-muted/70",
               isRunning ? "size-16" : "size-48",
             )}
           >
             <PlayIcon
               aria-hidden="true"
               className={cn(
-                "fill-current transition-[width,height] duration-500 ease-out motion-reduce:transition-none",
+                "fill-current transition-[width,height] duration-500 ease-out",
                 isRunning ? "size-5" : "size-10",
               )}
             />
@@ -104,7 +100,7 @@ export function MainPage({
 
         {needsGame && (
           <div className="flex w-full items-center justify-between gap-3 rounded-xl border border-starlight/35 bg-starlight/10 px-4 py-3 text-left">
-            <div className="flex min-w-0 items-center gap-2 text-sm text-[#8a570c] dark:text-[#f6c866]">
+            <div className="flex min-w-0 items-center gap-2 text-sm text-starlight-ink">
               <FolderSearchIcon className="size-4 shrink-0" />
               <span className="truncate">{t.notFound}</span>
             </div>
@@ -116,15 +112,8 @@ export function MainPage({
 
         {needsSmapi && (
           <div className="flex w-full items-center justify-between gap-3 rounded-xl border border-starlight/35 bg-starlight/10 px-4 py-3 text-left">
-            <span className="min-w-0 text-xs text-[#8a570c] dark:text-[#f6c866]">
-              {t.smapiMissingHint}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={installingSmapi}
-              onClick={onInstallSmapi}
-            >
+            <span className="min-w-0 text-xs text-starlight-ink">{t.smapiMissingHint}</span>
+            <Button size="sm" variant="outline" disabled={installingSmapi} onClick={onInstallSmapi}>
               <DownloadIcon className="size-3.5" />
               {installingSmapi ? t.installingSmapi : t.installSmapi}
             </Button>
@@ -137,10 +126,7 @@ export function MainPage({
             onClick={() => onNavigate("mods")}
             className="inline-flex items-center gap-1.5 rounded-full transition-opacity hover:opacity-80"
           >
-            <Badge
-              variant="outline"
-              className="h-7 gap-1.5 border-starlight/45 bg-starlight/10 px-3 text-xs text-[#8a570c] dark:text-[#f6c866]"
-            >
+            <Badge variant="warning" className="h-7 px-3">
               <AlertTriangleIcon className="size-3.5" />
               {t.missingDepsBanner(missingCount)}
             </Badge>

@@ -1,64 +1,65 @@
+import { backendError } from "@/test/mockDesktop";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BridgeError, getAppStatus, subscribeBackendEvents, type AppStatus } from "./client";
-
-const sampleStatus: AppStatus = {
-  app_version: "0.1.0",
-  platform: "macos",
-  app_data_dir: "/Users/test/Library/Application Support/Starpatch",
-  library_dir: "/Users/test/Library/Application Support/Starpatch/library",
-  staging_dir: "/Users/test/Library/Application Support/Starpatch/staging",
-  game_found: true,
-  game_dir: "/Users/test/Steam/Stardew Valley/Contents/MacOS",
-  game_source: "steam",
-  smapi_installed: true,
-  smapi_path: "/Users/test/Steam/Stardew Valley/Contents/MacOS/StardewModdingAPI",
-  vanilla_executable: "/Users/test/Steam/Stardew Valley/Contents/MacOS/StardewValley-original",
-  smapi_log_path: "/Users/test/.config/StardewValley/ErrorLogs/SMAPI-latest.txt",
-  use_custom_traffic_lights: true,
-};
+import {
+  BridgeError,
+  getAppState,
+  launchProfile,
+  selectProfile,
+  setProfileEmoji,
+  subscribeBackendEvents,
+} from "./client";
 
 afterEach(() => {
-  delete window.pywebview;
+  delete window.mockDesktop;
 });
 
 describe("api client", () => {
-  it("unwraps ok responses from pywebview bridge", async () => {
-    window.pywebview = {
-      api: {
-        get_app_status: vi.fn().mockResolvedValue({ ok: true, data: sampleStatus }),
-      },
-    };
-
-    await expect(getAppStatus()).resolves.toEqual(sampleStatus);
+  it("returns what Go returns", async () => {
+    window.mockDesktop = { api: { GetAppState: async () => ({ mods: [] }) } };
+    await expect(getAppState()).resolves.toEqual({ mods: [] });
   });
 
-  it("throws BridgeError on backend error envelopes", async () => {
-    window.pywebview = {
-      api: {
-        get_app_status: vi.fn().mockResolvedValue({
-          ok: false,
-          error: { code: "STATUS_DETECTION_FAILED", message: "boom" },
-        }),
-      },
-    };
-
-    await expect(getAppStatus()).rejects.toThrow(BridgeError);
+  it("passes arguments, with empty text instead of nothing", async () => {
+    const SelectProfile = vi.fn();
+    const LaunchProfile = vi.fn();
+    const SetProfileEmoji = vi.fn();
+    window.mockDesktop = { api: { SelectProfile, LaunchProfile, SetProfileEmoji } };
+    await selectProfile("farm");
+    await launchProfile();
+    await setProfileEmoji("farm", null);
+    expect(SelectProfile).toHaveBeenCalledWith("farm");
+    expect(LaunchProfile).toHaveBeenCalledWith("");
+    expect(SetProfileEmoji).toHaveBeenCalledWith("farm", "");
   });
 
-  it("receives starpatch:event notifications", () => {
+  it("turns an error from Go into a BridgeError with its code", async () => {
+    window.mockDesktop = {
+      api: { GetAppState: vi.fn().mockRejectedValue(backendError("STATE_LOAD_FAILED", "boom")) },
+    };
+    const error = await getAppState().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BridgeError);
+    expect(error).toMatchObject({ code: "STATE_LOAD_FAILED", message: "boom" });
+  });
+
+  it("gives other errors a code too", async () => {
+    window.mockDesktop = { api: {} };
+    await expect(getAppState()).rejects.toMatchObject({
+      name: "BridgeError",
+      code: "IPC_FAILED",
+      message: "Backend method not found: GetAppState",
+    });
+  });
+
+  it("receives starpatch:event notifications until it unsubscribes", () => {
     const handler = vi.fn();
     const unsubscribe = subscribeBackendEvents(handler);
+    const event = { type: "game_exited", payload: { exit_code: 0 } };
+    const send = () => window.dispatchEvent(new CustomEvent("starpatch:event", { detail: event }));
 
-    window.dispatchEvent(
-      new CustomEvent("starpatch:event", {
-        detail: { type: "game_exited", payload: { exit_code: 0 } },
-      }),
-    );
-
-    expect(handler).toHaveBeenCalledWith({
-      type: "game_exited",
-      payload: { exit_code: 0 },
-    });
+    send();
+    expect(handler).toHaveBeenCalledExactlyOnceWith(event);
     unsubscribe();
+    send();
+    expect(handler).toHaveBeenCalledOnce();
   });
 });

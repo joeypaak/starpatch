@@ -1,0 +1,36 @@
+version: '3'
+
+# The Makefile is the short way to run these.
+
+vars:
+  APP_NAME: "Starpatch"
+  BIN_DIR: "bin"
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 1420}}'
+
+includes:
+  common: ./build/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+
+tasks:
+  # `wails3 build`, `wails3 package` and `wails3 dev` look for these names.
+  build:
+    summary: Builds the program
+    cmds:
+      - task: darwin:build
+        vars:
+          DEV: '{{.DEV}}'
+
+  package:
+    summary: Builds Starpatch.app
+    cmds:
+      - task: darwin:package
+
+  run:
+    summary: Runs the program in a development version of Starpatch.app
+    cmds:
+      - task: darwin:run
+
+  dev:
+    summary: Runs the app and restarts it when the code changes
+    cmds:
+      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}

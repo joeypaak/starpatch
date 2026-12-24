@@ -1,0 +1,15 @@
+{
+  "fill": { "automatic-gradient": "srgb:0.22500,0.20000,0.48000,1.00000" },
+  "groups": [
+    {
+      "layers": [
+        { "image-name": "Starfruit.svg", "name": "Starfruit" }
+      ],
+      "name": "Starfruit",
+      "shadow": { "kind": "neutral", "opacity": 0.45 },
+      "specular": true,
+      "translucency": { "enabled": true, "value": 0.15 }
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

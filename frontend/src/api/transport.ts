@@ -1,20 +1,7 @@
-import type { ApiResponse, BackendEvent } from "./types";
-
-/**
- * Sole IPC transport adapter for the frontend.
- * When migrating to Tauri + Rust, swap this module to `@tauri-apps/api/core` invoke()
- * and `@tauri-apps/api/event` listen() without touching React components or stores.
- */
-
-type BridgeMethods = Record<string, (...args: unknown[]) => Promise<unknown>>;
-
-declare global {
-  interface Window {
-    pywebview?: {
-      api?: BridgeMethods;
-    };
-  }
-}
+// The bridge between the React UI and Go. Together with client.ts, this is the
+// only place that knows about Wails.
+import { Events } from "@wailsio/runtime";
+import type { ApiErrorDetail, BackendEvent } from "./types";
 
 export class BridgeError extends Error {
   readonly code: string;
@@ -26,64 +13,27 @@ export class BridgeError extends Error {
   }
 }
 
-const BRIDGE_READY_TIMEOUT_MS = 1500;
-
-async function waitForBridge(): Promise<BridgeMethods> {
-  if (window.pywebview?.api) {
-    return window.pywebview.api;
-  }
-
-  return new Promise<BridgeMethods>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      window.removeEventListener("pywebviewready", onReady);
-      reject(
-        new BridgeError(
-          "BRIDGE_UNAVAILABLE",
-          "Desktop bridge not detected. Launch Starpatch via `make dev` to connect to Python.",
-        ),
-      );
-    }, BRIDGE_READY_TIMEOUT_MS);
-
-    function onReady() {
-      window.clearTimeout(timer);
-      window.removeEventListener("pywebviewready", onReady);
-      if (window.pywebview?.api) {
-        resolve(window.pywebview.api);
-      } else {
-        reject(new BridgeError("BRIDGE_UNAVAILABLE", "pywebview ready fired without api object."));
-      }
+/**
+ * Waits for a call to Go. If Go returned an app.Error, Wails puts its code and
+ * message in the "cause" of the JavaScript error. Other errors come from Wails
+ * itself, for example when the method doesn't exist.
+ *
+ * The generated types have `string` where ours have "light" | "dark" and so on,
+ * so the caller says which of our types the answer is.
+ */
+export async function call<T>(result: Promise<unknown>): Promise<T> {
+  try {
+    return (await result) as T;
+  } catch (error) {
+    const cause = error instanceof Error ? (error.cause as Partial<ApiErrorDetail> | null) : null;
+    if (typeof cause?.code === "string" && typeof cause.message === "string") {
+      throw new BridgeError(cause.code, cause.message);
     }
-
-    window.addEventListener("pywebviewready", onReady);
-  });
+    throw new BridgeError("IPC_FAILED", error instanceof Error ? error.message : String(error));
+  }
 }
 
-export async function invokeCommand<T>(command: string, ...args: unknown[]): Promise<T> {
-  const api = await waitForBridge();
-  const fn = api[command];
-  if (typeof fn !== "function") {
-    throw new BridgeError("UNKNOWN_COMMAND", `Backend command not found: ${command}`);
-  }
-
-  const response = (await fn(...args)) as ApiResponse<T>;
-  if (!response || typeof response.ok !== "boolean") {
-    throw new BridgeError("INVALID_RESPONSE", `Malformed response from command: ${command}`);
-  }
-  if (!response.ok) {
-    throw new BridgeError(response.error.code, response.error.message);
-  }
-  return response.data;
-}
-
-export function subscribeBackendEvents(
-  listener: (event: BackendEvent) => void,
-): () => void {
-  const handler = (raw: Event) => {
-    const detail = (raw as CustomEvent<BackendEvent>).detail;
-    if (detail && typeof detail.type === "string") {
-      listener(detail);
-    }
-  };
-  window.addEventListener("starpatch:event", handler);
-  return () => window.removeEventListener("starpatch:event", handler);
+/** Calls listener for every event from Go, until the returned function is called. */
+export function subscribeBackendEvents(listener: (event: BackendEvent) => void): () => void {
+  return Events.On("starpatch:event", (event: { data: BackendEvent }) => listener(event.data));
 }

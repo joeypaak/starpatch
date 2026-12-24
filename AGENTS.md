@@ -1,14 +1,16 @@
 # AGENTS.md
 
-`starpatch` — minimal Stardew Valley mod manager (`pywebview` + React/TypeScript + Python; macOS first, planned migration to Tauri + Rust). See `README.md`.
+`starpatch` — minimal Stardew Valley mod manager (`Wails 3` + React/TypeScript + Go, macOS first). See `README.md`.
 
 ## Commands
 
-- **Dev (Vite HMR + pywebview window):** `make dev`
+- **Dev (Vite HMR + app window):** `make dev`
 - **All tests:** `make test`
 - **Lint & typecheck:** `make lint`
-- **Production frontend build:** `make build`
-- **Single backend test:** `uv run --directory backend pytest tests/<file>.py -k <name>`
+- **Production desktop build:** `make build`
+- **macOS app and disk image:** `make dmg`
+- **Single backend test:** `go test ./internal/<package> -run <name>`
+- **TypeScript bindings, after changing a Go method:** `make bindings`
 - **Single frontend test:** `npm --prefix frontend test -- <file>`
 
 ## Docs
@@ -16,7 +18,7 @@
 Read on demand—only load files relevant to the current task:
 
 - `docs/decisions.md` — Why architectural, IPC, storage, and UI library choices were made (read before changing stack, structure, or conventions).
-- `docs/architecture.md` — Module boundaries, `pywebview` ↔ Tauri migration seam, data layout, and macOS/SMAPI mechanics.
+- `docs/architecture.md` — Go packages, Wails bindings, data layout, and macOS/SMAPI mechanics.
 - `docs/specs/v1.md` — v1 functional behavior, contracts, edge cases, and non-goals.
 
 Add temporary multi-session plans in `docs/plans/<task>.md` only when needed, and delete once shipped.
@@ -26,5 +28,7 @@ Add temporary multi-session plans in `docs/plans/<task>.md` only when needed, an
 - **Keep this file minimal (<100 lines).** Map, not manual—move details to `docs/`.
 - **Keep docs in sync with code.** Update affected docs in the same change as code, and log non-obvious architectural choices in `docs/decisions.md`.
 - **Use `shadcn/ui` (Base UI `base-nova`) + `@pick-ui-library` for frontend UI.** Add primitives via `npx shadcn@latest add <component> --cwd frontend` into `frontend/src/components/ui/` (backed by `@base-ui/react`, `sonner`, `lucide-react`) alongside `zustand` and `react-virtuoso`. Never hand-roll UI primitives.
-- **Keep the IPC seam strict.** React components must never touch `window.pywebview` directly; route all backend calls and events through `frontend/src/api/` so swapping to Tauri `invoke`/`emit` later changes one adapter.
-- **Isolate OS specifics.** Put all macOS/Windows/Linux paths, SMAPI/game detection, symlinks, and process launching in `backend/src/starpatch/platform/`; keep `domain/` pure and testable without `pywebview`.
+- **Reuse before you style.** Look for a shared part in `frontend/src/components/` first. Colors, shadows and movement of controls belong in `index.css`, `styles/design.css` and `styles/motion.css`, not in components (see `docs/architecture.md`).
+- **Keep the IPC seam strict.** Route calls to Go and events through `frontend/src/api/`. React components never import `frontend/bindings` or `@wailsio/runtime`.
+- **Isolate OS specifics.** Keep OS paths, game detection, archive tools, SMAPI installation, symlinks and process launching in `internal/platform`, and windows, menus and dialogs in `internal/desktop`. Keep domain logic testable without a running window.
+- **Write Go for a reader who is learning it.** Prefer the standard library, plain names and short comments that say why; mark language explanations with `Go note:`.

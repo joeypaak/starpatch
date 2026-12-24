@@ -1,31 +1,36 @@
-.PHONY: install dev test lint build
+.PHONY: install bindings dev test lint build app dmg
 
-VITE_PORT ?= 5173
-VITE_URL := http://127.0.0.1:$(VITE_PORT)
+# wails3 runs the tasks in Taskfile.yml and build/. `go install` puts it in a
+# folder that the shell doesn't always look in.
+WAILS_VERSION := v3.1.0
+export PATH := $(PATH):$(shell go env GOPATH)/bin
 
 install:
-	uv sync --directory backend
-	npm --prefix frontend install
+	go install github.com/wailsapp/wails/v3/cmd/wails3@$(WAILS_VERSION)
+	go mod download
+	npm --prefix frontend ci
+
+bindings:
+	wails3 task common:generate:bindings
 
 dev:
-	@set -e; \
-	npm --prefix frontend run dev -- --port $(VITE_PORT) --strictPort & \
-	VITE_PID=$$!; \
-	trap 'kill $$VITE_PID 2>/dev/null || true' EXIT INT TERM; \
-	for i in $$(seq 1 50); do \
-		curl -s $(VITE_URL) >/dev/null 2>&1 && break; \
-		sleep 0.2; \
-	done; \
-	STARPATCH_DEV_URL=$(VITE_URL) uv run --directory backend starpatch
+	wails3 task dev
 
-test:
-	uv run --directory backend pytest
+test: bindings
+	go test ./...
 	npm --prefix frontend test
 
-lint:
-	uv run --directory backend ruff check .
-	uv run --directory backend ruff format --check .
+lint: bindings
+	@test -z "$$(gofmt -l main.go internal)" || { gofmt -d main.go internal; exit 1; }
+	go mod tidy -diff
+	go vet ./...
 	npm --prefix frontend run typecheck
 
 build:
-	npm --prefix frontend run build
+	wails3 task build
+
+app:
+	wails3 task package
+
+dmg:
+	wails3 task darwin:package:dmg

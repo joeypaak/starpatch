@@ -1,0 +1,39 @@
+# Settings for the wails3 command.
+version: '3'
+
+info:
+  companyName: "Starpatch"
+  productName: "Starpatch"
+  productIdentifier: "sh.paak.starpatch"
+  description: "Mod manager for Stardew Valley"
+  copyright: "© 2026, Starpatch"
+  comments: "Starpatch"
+  version: "0.1.0"
+
+# What `wails3 dev` does: build, start Vite, and start the app. When a Go file
+# changes it builds and starts the app again. Vite looks after the frontend.
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - bin
+    file:
+      - .DS_Store
+      - .gitignore
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 task build DEV=true
+      type: blocking
+    - cmd: wails3 task common:dev:frontend
+      type: background
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

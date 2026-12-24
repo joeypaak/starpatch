@@ -1,7 +1,6 @@
 import type { LanguageCode } from "./api/types";
 
 const en = {
-  navMain: "Play",
   navMods: "Mods",
   navSystem: "System",
   navSettings: "Settings",
@@ -10,16 +9,14 @@ const en = {
   playVanilla: "Play Vanilla",
   launchGame: "Launch Stardew Valley",
   running: "Running…",
-  gameRunningHint: "Stardew Valley is running. You can still browse and edit profiles for your next session.",
+  gameRunningHint:
+    "Stardew Valley is running. You can still browse and edit profiles for your next session.",
   playDrawerTitle: "Play drawer",
   openPlayDrawer: "Open play drawer",
   hidePlayDrawer: "Hide play drawer",
 
   profile: "Profile",
   profileBuiltin: "Built-in",
-  profileVanillaDesc: "Unmodded Stardew Valley launch",
-  modsEnabled: (n: number) => (n === 1 ? "1 mod enabled" : `${n} mods enabled`),
-  noModsEnabled: "No mods enabled",
 
   newProfile: "New profile",
   renameProfile: "Rename profile",
@@ -117,15 +114,26 @@ const en = {
 
   settingsAppearance: "Appearance",
   settingsColorScheme: "Color scheme",
-  settingsColorSchemeDesc: "Choose an official palette with Light and Dark variants.",
+  settingsColorSchemeDesc: "Choose a palette with Light and Dark variants.",
+  colorSchemeDefault: "Default",
   colorSchemeRosepine: "Rosé Pine",
   colorSchemeEverforest: "Everforest",
   colorSchemeGruvbox: "Gruvbox",
+  colorSchemeNord: "Nord",
   settingsTheme: "Mode",
   settingsThemeDesc: "Match macOS appearance or lock Light / Dark.",
   themeSystem: "System",
   themeLight: "Light",
   themeDark: "Dark",
+  settingsDesign: "Design",
+  settingsDesignDesc: "Soft 3D adds gentle shadows and a light that follows the mouse.",
+  designSoft: "Soft 3D",
+  designFlat: "Flat",
+  settingsAnimations: "Animations",
+  settingsAnimationsDesc:
+    "Reduced turns off movement and the mouse light. Your system's Reduce Motion setting always applies.",
+  animationsVivid: "Vivid",
+  animationsReduced: "Reduced",
   settingsLanguageSection: "Language",
   settingsLanguage: "Display language",
   settingsLanguageDesc: "Choose the interface language.",
@@ -137,8 +145,6 @@ const en = {
   aboutStarpatchDesc: "Version, runtime details, and environment info.",
   aboutOpenButton: "About",
   aboutSubtitle: "Minimal Stardew Valley mod manager",
-  aboutTagline: "For when “just one more mod” turns into a second farm chore.",
-  aboutVersion: "Version",
   aboutPlatform: "Platform",
   aboutRuntime: "Runtime",
   aboutStardewStatus: "Stardew Valley",
@@ -151,7 +157,6 @@ const en = {
 };
 
 const ko: typeof en = {
-  navMain: "플레이",
   navMods: "모드",
   navSystem: "시스템",
   navSettings: "설정",
@@ -167,9 +172,6 @@ const ko: typeof en = {
 
   profile: "프로필",
   profileBuiltin: "기본 제공",
-  profileVanillaDesc: "모드 없이 순정 스타듀 밸리 실행",
-  modsEnabled: (n: number) => `모드 ${n}개 활성화됨`,
-  noModsEnabled: "활성화된 모드 없음",
 
   newProfile: "새 프로필",
   renameProfile: "이름 변경",
@@ -266,15 +268,26 @@ const ko: typeof en = {
 
   settingsAppearance: "화면",
   settingsColorScheme: "색상 테마",
-  settingsColorSchemeDesc: "라이트·다크 모드를 지원하는 공식 팔레트를 선택하세요.",
+  settingsColorSchemeDesc: "라이트·다크 모드를 지원하는 팔레트를 선택하세요.",
+  colorSchemeDefault: "기본",
   colorSchemeRosepine: "Rosé Pine",
   colorSchemeEverforest: "Everforest",
   colorSchemeGruvbox: "Gruvbox",
+  colorSchemeNord: "Nord",
   settingsTheme: "모드",
   settingsThemeDesc: "macOS 시스템 설정을 따르거나 라이트/다크 모드를 고정합니다.",
   themeSystem: "시스템",
   themeLight: "라이트",
   themeDark: "다크",
+  settingsDesign: "디자인",
+  settingsDesignDesc: "입체는 은은한 그림자와 마우스를 따라오는 빛을 더합니다.",
+  designSoft: "입체",
+  designFlat: "평면",
+  settingsAnimations: "애니메이션",
+  settingsAnimationsDesc:
+    "최소화하면 움직임과 마우스 빛이 꺼집니다. 시스템에서 동작 줄이기를 켜면 항상 최소화됩니다.",
+  animationsVivid: "생생하게",
+  animationsReduced: "최소화",
   settingsLanguageSection: "언어",
   settingsLanguage: "표시 언어",
   settingsLanguageDesc: "인터페이스에 사용할 언어를 선택하세요.",
@@ -286,8 +299,6 @@ const ko: typeof en = {
   aboutStarpatchDesc: "버전, 런타임 구성 및 실행 환경 정보를 확인합니다.",
   aboutOpenButton: "앱 정보",
   aboutSubtitle: "미니멀 스타듀 밸리 모드 매니저",
-  aboutTagline: "“모드 하나만 더”가 또 다른 농장 일과가 되어버렸을 때.",
-  aboutVersion: "버전",
   aboutPlatform: "플랫폼",
   aboutRuntime: "런타임",
   aboutStardewStatus: "스타듀 밸리",

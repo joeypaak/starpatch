@@ -1,54 +1,53 @@
 # Architecture
 
-## Repository Layout
+## Desktop host
+
+Starpatch uses Wails 3 on macOS. `main.go` embeds the built frontend in the executable. `Taskfile.yml` and `build/` hold the build steps, `Info.plist` files and icon source; the Makefile is the short way to run them.
+
+### Go packages under `internal/`
+
+Each package only imports the ones below it in this list.
+
+- `desktop` is the only package that uses Wails. It owns the windows, menus, dialogs, optional menu bar icon, native theme and drop events. The menu bar's Play action uses the same frontend launch flow as the window. `native_darwin.go` holds the few AppKit calls that Wails has no function for.
+- `app` has `Service`, whose exported methods are what the frontend can call. A mutex serializes state changes, launch checks and staging rebuilds. Native pickers and SMAPI downloads run outside the lock. A goroutine waits for the game and clears the running state before it reports the exit. `Service` reaches the desktop only through the functions in `Host`, so its tests need no window.
+- `mods` reads relaxed JSON manifests (`json5.go`), groups nested sub-mods into toggleable packs and resolves required dependencies case-insensitively, including content pack targets and optional SMAPI built-ins. It copies source folders or extracts archives into private temporary directories, and checks IDs before installing a pack. Confirmed replacements retain the existing folder ID and preserve profile membership.
+- `store` validates and saves settings and profiles. Files newer than schema v1 are rejected.
+- `platform` isolates macOS paths, game detection, archive extraction, Finder actions, SMAPI installation, symlink staging and process launch. System tools get argument arrays, never a shell command line.
+
+## Frontend and IPC
+
+React, Zustand and react-virtuoso use the typed functions in `frontend/src/api/client.ts`. Only `client.ts` and `transport.ts` import Wails. `make bindings` generates `frontend/bindings/` from the exported methods of `app.Service` and `desktop.Windows`; the folder isn't in git, and builds, tests and lint generate it first. The generated types have `string` where the app has a fixed set of values, so `client.ts` returns the narrower types from `types.ts`.
+
+### `frontend/src/`
 
 ```text
-├── Makefile              # Canonical dev / test / lint / build entrypoints
-├── backend/              # Python 3.12+ (uv) + pywebview + Pydantic
-│   ├── pyproject.toml
-│   ├── src/starpatch/
-│   │   ├── main.py       # Window bootstrap (Vite dev URL vs built dist)
-│   │   ├── bridge/       # pywebview js_api commands + evaluate_js event bus
-│   │   ├── domain/       # Pure UI-free logic & Pydantic models (unit-tested)
-│   │   └── platform/     # OS-specific adapters (macOS first; Windows/Linux later)
-│   └── tests/
-└── frontend/             # React + TypeScript + Vite + Tailwind CSS + shadcn/ui (npm)
-    ├── components.json   # shadcn/ui (base-nova / @base-ui/react)
-    ├── src/
-    │   ├── api/          # Sole IPC boundary (swaps pywebview -> Tauri later)
-    │   ├── store/        # Zustand state stores
-    │   ├── components/   # shadcn/ui components under ui/ + shared wrappers (incl. PlayDrawer)
-    │   ├── pages/        # ModsProfilesPage, SystemPage, SettingsPage, MainPage (in PlayDrawer)
-    │   ├── i18n.ts       # Lightweight EN / KO interface strings
-    │   └── App.tsx
-    └── package.json
+App.tsx       # The main window: header, tabs, Play drawer and events from Go
+pages/        # One file per tab, the Play drawer's contents (MainPage) and the About window
+components/   # Parts that know about Starpatch, such as ModRow and ProfileStrip
+  ui/         # shadcn/ui components, adapted to this app
+store/        # Zustand: the last AppState from Go, and what the window itself remembers
+hooks/ lib/   # Appearance, file drags, the mouse light, dragging and other helpers
+api/          # Everything that talks to Go
+styles/       # How parts are drawn and how they move
 ```
 
-## Backend Layering & Invariants
+Use the shared parts before writing new ones: `Section` and `SettingRow` for a card of settings, `Choice` for a row of options, `ConfirmDialog` before something that can't be undone, and `Card` for any other sheet.
 
-1. **`domain/` (pure, OS- and UI-agnostic):**
-   - Pydantic schemas (`AppStatus`, future `ModPack`, `Profile`, `Settings`, `DependencyIssue`).
-   - JSON5-tolerant `manifest.json` parser, archive import normalization, dependency graph checks, atomic versioned JSON store, symlink staging planner.
-   - **Invariant:** Never imports `webview` or hardcodes OS paths; fully unit-tested with `pytest`.
-2. **`platform/` (isolated OS adapters):**
-   - Defines a small platform interface (`PlatformAdapter`) with `macos.py` as the first implementation.
-   - Owns app-data directory lookup, Stardew Valley (Steam + GOG) & SMAPI detection, archive extraction fallbacks (`bsdtar` for `.rar` on macOS), symlink creation, headless SMAPI installation, and game process spawning/tracking.
-3. **`bridge/` (thin RPC + event layer):**
-   - Exposes a flat command class (`ApiBridge`) to `pywebview`'s `js_api`, returning JSON-serializable dicts matching a uniform result envelope:
-     - Success: `{ "ok": true, "data": <payload> }`
-     - Failure: `{ "ok": false, "error": { "code": "<stable_code>", "message": "<human_message>" } }`
-   - Pushes async notifications (SMAPI install progress, game exit) to the frontend via `window.evaluate_js(...)` dispatching a custom window event (`starpatch:event`).
+### Appearance
 
-## Frontend Architecture & Tauri Migration Seam
+`hooks/useAppearance.ts` puts the color scheme, mode, design and animations on `<html>`, in both windows. Three stylesheets read them:
 
-- **Strict IPC boundary (`frontend/src/api/`):**
-  - `types.ts` mirrors backend Pydantic DTOs and error shapes.
-  - `transport.ts` is the **only** file that reads `window.pywebview.api` (and listens for `starpatch:event`).
-  - `client.ts` exposes typed async functions (e.g., `getAppStatus()`) to Zustand stores and components.
-- **Tauri + Rust migration path:** When migrating after v1 stabilizes, replace `backend/` with `src-tauri/` implementing the exact same command names, event names, and JSON file schemas, and swap `frontend/src/api/transport.ts` from `window.pywebview.api` to `@tauri-apps/api/core` `invoke()` + `@tauri-apps/api/event` `listen()`. React components, stores, and existing user data files stay untouched.
-- **UI library contract:** `shadcn/ui` (`base-nova`, backed by `@base-ui/react` + `lucide-react`) under `frontend/src/components/ui/`, paired with `sonner`, `zustand`, and `react-virtuoso` for virtualized mod lists.
-- **Native mod drops:** `main.py` binds pywebview's document drop event to emit `files_dropped` with native full paths; the app imports those paths through the existing API/store flow. `useFileDrag` only prevents browser navigation and tracks visual drag feedback, letting drops bubble to the native listener. React never derives paths from `File.name` or starts a second import from the DOM drop event.
-- **Development reloads:** Vite hot-reloads frontend changes only. After changing Python code or adding bridge commands, stop and restart `make dev` to load the new backend; refreshing the webview is not enough. Profile reordering reports a missing command with an explicit restart instruction, and other save failures include the backend error.
+- `index.css` has the colors of each scheme.
+- `styles/design.css` says how parts are drawn, in Soft 3D or Flat, and where each color goes.
+- `styles/motion.css` says how they move, in Vivid or Reduced.
+
+The last two find parts by `data-slot` and win over Tailwind's classes, so colors and shadows of buttons, switches and option rows are there and not in the components. `lib/mouseLight.ts` only measures where the light is. A color that differs between schemes also goes into the list in `lib/colors.ts`, or it jumps instead of fading.
+
+### Calls and events
+
+A Go method returns a value or an `app.Error` with a `code` and `message`. Wails passes that on as the `cause` of a rejected promise, and `transport.ts` turns it into a `BridgeError`. Go's nil slices would arrive as `null`, so Go always sends lists that exist.
+
+The transport listens for `starpatch:event` carrying `{type, payload}`. Go emits installation progress, game exits, menu launch requests, settings changes and native drag events. Only `files_dropped` provides import paths; Wails sends them because `<html>` has `data-file-drop-target`. DOM drag handlers provide feedback and prevent browser navigation. The window buttons are always macOS's own and sit on top of the page, and the `.drag-region` CSS class marks the header that moves the window. Each page asks for the title bar height, measured from the native close button, before mounting. About starts hidden, loads only settings and detection status, then shows after layout to avoid a flash of the default theme.
 
 ## Data Layout (macOS)
 
@@ -56,24 +55,20 @@ All persistent state lives under `~/Library/Application Support/Starpatch/`:
 
 ```text
 Starpatch/
-├── settings.json    # schema_version, game_dir_override, include_smapi_builtins, theme, color_scheme, language, show_in_menu_bar
+├── settings.json    # schema_version, game_dir_override, include_smapi_builtins, theme, color_scheme, design, animations, language, show_in_menu_bar
 ├── profiles.json    # schema_version, active_profile_id, user profiles (Vanilla is built-in)
 ├── library/         # Master copy of imported top-level mod packs
 └── staging/         # Rebuilt with symlinks strictly at Launch time, passed to SMAPI --mods-path
 ```
 
-- All JSON files carry `schema_version: 1` and are written atomically (write to sibling temp file + `os.replace`) so partial writes never corrupt state and Rust `serde` can read the exact files later.
-- `profiles.json` stores `profile_order` as IDs including Vanilla, while only user profile records are persisted. Legacy files without that field retain their existing order with Vanilla first. `reorder_profiles(profile_ids)` accepts an exact permutation of current IDs and preserves selection and profile contents. `ProfileStrip` uses dnd-kit pointer/keyboard sorting on separate shadcn drag handles, so reordering never triggers profile selection or file import.
+- Settings and profiles use `schema_version: 1`. Each save flushes and syncs a temporary sibling before atomically replacing the destination.
+- `profiles.json` stores `profile_order` as IDs including Vanilla, while only user profile records are persisted. Legacy files without that field retain their existing order with Vanilla first. `ReorderProfiles` accepts an exact permutation of current IDs and preserves selection and profile contents. `ProfileStrip` uses dnd-kit pointer/keyboard sorting on separate shadcn drag handles, so reordering never triggers profile selection or file import.
 
 ## macOS Stardew Valley & SMAPI Mechanics
 
-- **Native window chrome (`platform/macos.py`):** Driven by `AppStatus.use_custom_traffic_lights`. Under pre-macOS-26 Python runtimes (detected via Mach-O `LC_BUILD_VERSION` SDK < 26), launches `frameless=True` (`easy_drag=False`, `shadow=True`), hides legacy AppKit buttons, and renders custom `TrafficLights.tsx` wired through `frontend/src/api/` beside `.pywebview-drag-region`. When compiled against macOS 26+ SDK (or `STARPATCH_NATIVE_TRAFFIC_LIGHTS=1`, or Tauri + Rust `titleBarStyle: "Overlay"`), launches with native unified AppKit chrome (`NSWindowToolbarStyleUnified` `52pt`) and React omits custom traffic lights while reserving the `52px × 84px` native traffic-light safe zone (`data-tauri-drag-region`).
-- **Auto-detection search order:**
-  1. Steam: `~/Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS`
-  2. GOG / standalone: `/Applications/Stardew Valley.app/Contents/MacOS`
-  3. Manual override from `settings.json`.
+- A valid manual override takes priority, followed by Steam at `~/Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS` and GOG at `/Applications/Stardew Valley.app/Contents/MacOS`.
 - **SMAPI detection:** Presence of `StardewModdingAPI` (and `StardewValley-original`) inside `Contents/MacOS/`.
 - **Launching:**
   - **Vanilla profile:** Executes `StardewValley-original` when SMAPI is installed, or `StardewValley` when SMAPI is not installed.
   - **Modded profile:** Rebuilds `staging/` symlinks (selected packs + optional SMAPI bundled `ConsoleCommands` and `SaveBackup` from default `Mods/`), then runs `StardewModdingAPI --mods-path "<staging>"` directly as a subprocess (no Terminal popup; SMAPI writes logs to `~/.config/StardewValley/ErrorLogs/SMAPI-latest.txt`).
-- **In-app SMAPI install:** Downloads the latest official release zip from GitHub (`Pathoschild/SMAPI`), extracts to a temp dir, marks `internal/macOS/SMAPI.Installer` executable, and runs `--install --no-prompt --game-path "<game_root>"` while streaming progress events to the UI.
+- **In-app SMAPI install:** Go downloads the latest official release zip from GitHub (`Pathoschild/SMAPI`), extracts to a temp dir, marks `internal/macOS/SMAPI.Installer` executable, and runs `--install --no-prompt --game-path "<game_root>"` while streaming progress events to the UI.

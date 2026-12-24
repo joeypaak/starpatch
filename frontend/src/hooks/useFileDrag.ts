@@ -33,7 +33,7 @@ export function useFileDrag(): boolean {
     };
     const onDrop = (event: DragEvent) => {
       if (hasFiles(event)) event.preventDefault();
-      // Let this bubble to pywebview, which supplies the actual filesystem paths.
+      // Go gets the full paths from macOS and sends them as "files_dropped".
       reset();
     };
 
