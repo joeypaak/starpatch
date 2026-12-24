@@ -98,9 +98,18 @@ func prepare(game *exec.Cmd, input *os.File) error {
 	return nil
 }
 
-// link makes path a junction to the folder target. Windows also has symbolic
+// isJunction reports whether this is a junction, Windows' link to a folder. Go
+// calls it "irregular" and not a folder. Files in OneDrive are irregular too, but
+// for Windows those are no folders.
+func isJunction(info fs.FileInfo) bool {
+	data, ok := info.Sys().(*syscall.Win32FileAttributeData)
+	return ok && info.Mode()&fs.ModeIrregular != 0 && !info.IsDir() &&
+		data.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0
+}
+
+// Link makes path a junction to the folder target. Windows also has symbolic
 // links, but those need an administrator or "developer mode".
-func link(target, path string) error {
+func Link(target, path string) error {
 	target, err := filepath.Abs(target)
 	if err != nil {
 		return err

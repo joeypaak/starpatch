@@ -185,7 +185,7 @@ func TestLaunchKeepsALinkedStagingFolder(t *testing.T) {
 	if err := os.MkdirAll(dirs.Data, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := link(t.TempDir(), dirs.Staging()); err != nil {
+	if err := Link(t.TempDir(), dirs.Staging()); err != nil {
 		t.Fatal(err)
 	}
 	if err := stage(dirs, nil); err == nil {

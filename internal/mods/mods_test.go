@@ -1,13 +1,15 @@
 package mods
 
 import (
+	"archive/zip"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/joeypaak/starpatch/internal/platform"
 )
 
 func addMod(t *testing.T, dir, manifest string) string {
@@ -79,7 +81,7 @@ func TestPacksWithSeveralMods(t *testing.T) {
 	addMod(t, filepath.Join(dir, "Pack/__MACOSX"), "{Name:'D'}")
 	addMod(t, filepath.Join(dir, "Alone"), "{Name:'zebra'}")
 	addMod(t, filepath.Join(dir, ".trash"), "{Name:'E'}")
-	if err := os.Symlink(filepath.Join(dir, "Alone"), filepath.Join(dir, "Link")); err != nil {
+	if err := platform.Link(filepath.Join(dir, "Alone"), filepath.Join(dir, "Link")); err != nil {
 		t.Fatal(err)
 	}
 	packs := Scan(dir)
@@ -133,10 +135,15 @@ func importMods(t *testing.T, library string, replace bool, sources ...string) R
 func TestImportReplaceAndRemove(t *testing.T) {
 	dir := t.TempDir()
 	library := filepath.Join(dir, "library")
-	folder := addMod(t, filepath.Join(dir, "Weather"), "{Name:'Weather',UniqueID:'test.Weather',Version:'1'}")
+	folder := addMod(t, filepath.Join(dir, "original/Weather"), "{Name:'Weather',UniqueID:'test.Weather',Version:'1'}")
 	archive := filepath.Join(dir, "weather-1.0.ZIP")
-	if out, err := exec.Command("/usr/bin/tar", "--format=zip", "-cf", archive, "-C", dir, "Weather").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
+	file, err := os.Create(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := zip.NewWriter(file)
+	if err := errors.Join(writer.AddFS(os.DirFS(filepath.Join(dir, "original"))), writer.Close(), file.Close()); err != nil {
+		t.Fatal(err)
 	}
 
 	report := importMods(t, library, false, archive)
@@ -181,7 +188,7 @@ func TestImportRefuses(t *testing.T) {
 	dir := t.TempDir()
 	library := filepath.Join(dir, "data/library")
 	linked := addMod(t, filepath.Join(dir, "linked"), "{Name:'Linked'}")
-	if err := os.Symlink(dir, filepath.Join(linked, "unsafe")); err != nil {
+	if err := platform.Link(dir, filepath.Join(linked, "unsafe")); err != nil {
 		t.Fatal(err)
 	}
 	empty := filepath.Join(dir, "empty")
@@ -190,7 +197,7 @@ func TestImportRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := importMods(t, library, false, linked, dir, empty, text, filepath.Join(dir, "missing"))
-	for i, want := range []string{"Unsupported link", "parent of the library", "No valid SMAPI", "Unsupported archive type", "no such file"} {
+	for i, want := range []string{"Unsupported link", "parent of the library", "No valid SMAPI", "Unsupported archive type", "missing"} {
 		if i >= len(report.Errors) || !strings.Contains(report.Errors[i], want) {
 			t.Fatalf("error %d should say %q: %v", i, want, report.Errors)
 		}

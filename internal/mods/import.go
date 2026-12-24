@@ -201,7 +201,7 @@ func copyTree(source, dest string) error {
 		switch {
 		case entry.IsDir():
 			return os.Mkdir(target, 0o755)
-		case platform.IsFile(entry.Type()):
+		case platform.IsFile(entry.Type()) && !platform.IsLink(path):
 			return platform.CopyFile(path, target)
 		default:
 			return fmt.Errorf("Unsupported link or special file: %s", path)

@@ -146,7 +146,7 @@ func stage(dirs Dirs, mods []string) error {
 		if info, err := os.Stat(mod); err != nil || !info.IsDir() {
 			continue
 		}
-		err := link(mod, filepath.Join(next, filepath.Base(mod)))
+		err := Link(mod, filepath.Join(next, filepath.Base(mod)))
 		if err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}

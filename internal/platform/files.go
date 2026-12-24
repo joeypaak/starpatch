@@ -14,12 +14,7 @@ import (
 // IsLink reports whether path itself is a link to another folder.
 func IsLink(path string) bool {
 	info, err := os.Lstat(path) // Stat would look at what the link points to.
-	if err != nil {
-		return false
-	}
-	// Go calls a Windows junction "irregular", and doesn't call it a folder.
-	junction := info.Mode()&fs.ModeIrregular != 0 && !info.IsDir()
-	return info.Mode()&fs.ModeSymlink != 0 || junction
+	return err == nil && (info.Mode()&fs.ModeSymlink != 0 || isJunction(info))
 }
 
 // copyContents makes the file "to" with what is in the file "from".

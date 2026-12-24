@@ -63,8 +63,11 @@ func prepare(game *exec.Cmd, input *os.File) error {
 	return nil
 }
 
-// link makes path a link to the folder target.
-func link(target, path string) error { return os.Symlink(target, path) }
+// isJunction: only Windows has those.
+func isJunction(fs.FileInfo) bool { return false }
+
+// Link makes path a link to the folder target.
+func Link(target, path string) error { return os.Symlink(target, path) }
 
 // open shows a folder in Finder, or opens a file in its own app.
 func open(path string) error { return exec.Command("/usr/bin/open", path).Run() }
