@@ -39,7 +39,7 @@ If the button is missing, try opening the app again and return to Privacy & Secu
 
 ## Development
 
-Starpatch uses Wails 3, Go, React and TypeScript. Install Node.js 24 with npm, Go 1.26 or later, and Xcode 26 or later with its command line tools. Select the full Xcode installation in Xcode’s Locations settings.
+Starpatch uses Wails 3, Go, React and TypeScript. Install Node.js 24 with npm, Go 1.26 or later, and Xcode 26 or later with its command line tools. Building the app icon also needs macOS 26 or later. Select the full Xcode installation in Xcode’s Locations settings.
 
 | Command | Purpose |
 | --- | --- |

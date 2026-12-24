@@ -44,7 +44,7 @@ tasks:
       - wails3 generate bindings -clean=true -ts -i
 
   generate:icons:
-    summary: Makes Assets.car (Liquid Glass) and icons.icns from appicon.icon. Needs Xcode 26.
+    summary: Makes Assets.car (Liquid Glass) and icons.icns from appicon.icon. Needs macOS 26 and Xcode 26.
     run: once
     dir: build
     sources:
