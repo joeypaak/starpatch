@@ -1,13 +1,14 @@
 # Starpatch's installer for Windows (NSIS, https://nsis.sourceforge.io/Docs/).
 #
 # It installs for the current user only, so Windows doesn't ask for an
-# administrator. `wails3 task windows:package` builds it and passes in
-# ARG_WAILS_AMD64_BINARY, the path of Starpatch.exe.
+# administrator. `wails3 task windows:package` builds it.
 Unicode true
 
 !define INFO_PROJECTNAME "Starpatch"
 !define WAILS_INSTALL_SCOPE "user"
 !define UNINST_KEY_NAME "sh.paak.starpatch"
+# On Windows, NSIS only finds files if the whole path has "\" and no "/".
+!define ARG_WAILS_AMD64_BINARY "..\..\..\bin\Starpatch.exe"
 !include "wails_tools.nsh"
 !include "MUI2.nsh"
 !include "LogicLib.nsh"

@@ -39,7 +39,7 @@ tasks:
     cmds:
       # Installs the web view on PCs that don't have it yet (Windows 11 does).
       - wails3 generate webview2bootstrapper -dir build/windows/nsis
-      - cd build/windows/nsis && "{{.MAKENSIS}}" -V2 -DARG_WAILS_AMD64_BINARY="{{.ROOT_DIR}}/{{.EXE}}" project.nsi
+      - cd build/windows/nsis && "{{.MAKENSIS}}" -V2 project.nsi
 
   run:
     cmds:
