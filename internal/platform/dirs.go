@@ -1,12 +1,14 @@
-// Package platform is everything Starpatch asks of macOS: where folders are,
-// finding and starting the game, opening archives and installing SMAPI.
-// Another system would need its own version of this package and little else.
+// Package platform is everything Starpatch asks of the system: where folders
+// are, finding and starting the game, opening archives and installing SMAPI.
+//
+// Go note: files that end in _darwin.go are only built for macOS, and those in
+// _windows.go only for Windows. system_darwin.go and system_windows.go have the
+// same functions, each for its own system. The other files work on both.
 package platform
 
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 )
 
@@ -14,12 +16,14 @@ import (
 type Dirs struct {
 	Home string
 	Data string
+	// Games lists where stores put the game. It is a function because the user may
+	// install the game while Starpatch is open. Tests have their own, so that they
+	// never find (and start) the real game.
+	Games func() []Place
 }
 
-// DirsFor returns the folders of the user whose home folder this is.
-func DirsFor(home string) Dirs {
-	return Dirs{Home: home, Data: filepath.Join(home, "Library/Application Support/Starpatch")}
-}
+// Place is a folder that may have the game in it.
+type Place struct{ Source, Path string }
 
 // Library holds Starpatch's own copy of every imported mod.
 func (d Dirs) Library() string { return filepath.Join(d.Data, "library") }
@@ -27,12 +31,8 @@ func (d Dirs) Library() string { return filepath.Join(d.Data, "library") }
 // Staging holds links to the mods of the profile that was launched last.
 func (d Dirs) Staging() string { return filepath.Join(d.Data, "staging") }
 
-// SMAPILog is where SMAPI writes what happened in the last game.
-func (d Dirs) SMAPILog() string {
-	return filepath.Join(d.Home, ".config/StardewValley/ErrorLogs/SMAPI-latest.txt")
-}
-
-// Reveal opens one of Starpatch's or the game's places in Finder.
+// Reveal opens one of Starpatch's or the game's places in Finder or File
+// Explorer.
 func Reveal(status Status, kind string) error {
 	var target string
 	switch kind {
@@ -58,7 +58,7 @@ func Reveal(status Status, kind string) error {
 			return err
 		}
 	}
-	if err := exec.Command("/usr/bin/open", target).Run(); err != nil {
+	if err := open(target); err != nil {
 		return fmt.Errorf("Could not open %s", target)
 	}
 	return nil

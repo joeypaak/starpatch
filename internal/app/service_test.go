@@ -5,12 +5,37 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/joeypaak/starpatch/internal/platform"
 	"github.com/joeypaak/starpatch/internal/store"
 )
+
+// The names of the game's programs on this system.
+var gameBinary, smapiBinary = "StardewValley", "StardewModdingAPI"
+
+func init() {
+	if runtime.GOOS == "windows" {
+		gameBinary, smapiBinary = "Stardew Valley.exe", "StardewModdingAPI.exe"
+	}
+}
+
+// TestMain runs instead of the tests, and starts them. A copy of this test
+// program with the name of the game stands in for the game: it runs until there
+// is a file called stop.
+func TestMain(m *testing.M) {
+	program, _ := os.Executable()
+	if name := filepath.Base(program); name != gameBinary && name != smapiBinary {
+		os.Exit(m.Run())
+	}
+	for os.Remove("stop") != nil {
+		time.Sleep(20 * time.Millisecond)
+	}
+	os.Exit(3)
+}
 
 // fakeHost stands in for internal/desktop and remembers what it was told.
 type fakeHost struct {
@@ -23,8 +48,13 @@ type fakeHost struct {
 
 func newService(t *testing.T) (*Service, *fakeHost, string) {
 	home := t.TempDir()
+	dirs := platform.DirsFor(home)
+	// Never look for the real game: these tests start what they find.
+	dirs.Games = func() []platform.Place {
+		return []platform.Place{{Source: "steam", Path: filepath.Join(home, "Steam")}}
+	}
 	host := &fakeHost{events: make(chan string, 100), exits: make(chan GameExited, 1)}
-	return New(home, Host{
+	return New(dirs, Host{
 		Emit: func(eventType string, payload any) {
 			host.events <- eventType
 			if exit, ok := payload.(GameExited); ok {
@@ -77,8 +107,8 @@ func TestEmptyListsAreNotNull(t *testing.T) {
 	if strings.Contains(string(data), `"enabled_mod_ids":null`) {
 		t.Error("enabled_mod_ids is null")
 	}
-	if _, err := os.Stat(filepath.Join(home, "Library")); !os.IsNotExist(err) {
-		t.Error("reading the state wrote something")
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+		t.Errorf("reading the state wrote something: %v, %v", entries, err)
 	}
 
 	imported, err := s.ImportModPaths([]string{}, false)
@@ -112,7 +142,7 @@ func TestErrorsHaveACodeForTheFrontend(t *testing.T) {
 func TestImportFromTheGameAndEnableWhatIsMissing(t *testing.T) {
 	s, host, home := newService(t)
 	game := filepath.Join(home, "Game")
-	write(t, filepath.Join(game, "StardewValley"), "", 0o755)
+	write(t, filepath.Join(game, gameBinary), "", 0o755)
 	write(t, filepath.Join(game, "Mods/ConsoleCommands/manifest.json"), "{Name:'ConsoleCommands'}", 0o644)
 	write(t, filepath.Join(game, "Mods/Pack/A/manifest.json"), "{Name:'A',Dependencies:[{UniqueID:'SMAPI.SaveBackup'},{UniqueID:'Loader'}]}", 0o644)
 	write(t, filepath.Join(game, "Mods/Pack/B/manifest.json"), "{Name:'B',ContentPackFor:{UniqueID:'loader'}}", 0o644)
@@ -170,25 +200,24 @@ func TestImportFromTheGameAndEnableWhatIsMissing(t *testing.T) {
 func TestLaunch(t *testing.T) {
 	s, host, home := newService(t)
 	if _, err := s.LaunchProfile(""); code(err) != "GAME_NOT_FOUND" {
-		// On a Mac with the GOG version there is a game after all.
-		t.Skipf("found a game outside of the test: %v", err)
+		t.Fatalf("got %v", err)
 	}
-	game := filepath.Join(home, "Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS")
-	// This "game" runs until there is a file called stop.
-	script := "#!/bin/sh\nwhile [ ! -e stop ]; do sleep 0.05; done\nrm stop\nexit 3\n"
-	write(t, filepath.Join(game, "StardewValley"), script, 0o755)
+	game := filepath.Join(home, "Steam")
+	program, err := os.Executable()
+	must(t, err)
+	must(t, os.Mkdir(game, 0o755))
+	must(t, platform.CopyFile(program, filepath.Join(game, gameBinary)))
 	if _, err := s.LaunchProfile("modded"); code(err) != "SMAPI_NOT_INSTALLED" {
 		t.Errorf("got %v", err)
 	}
 	if _, err := s.LaunchProfile("unknown"); code(err) != "PROFILE_ERROR" {
 		t.Errorf("got %v", err)
 	}
-	write(t, filepath.Join(game, "StardewValley-original"), script, 0o755)
-	write(t, filepath.Join(game, "StardewModdingAPI"), script, 0o755)
+	must(t, platform.CopyFile(program, filepath.Join(game, smapiBinary)))
 	write(t, filepath.Join(game, "Mods/SaveBackup/manifest.json"), "{}", 0o644)
-	write(t, filepath.Join(home, "Library/Application Support/Starpatch/library/On/manifest.json"), "{}", 0o644)
-	write(t, filepath.Join(home, "Library/Application Support/Starpatch/library/Off/manifest.json"), "{}", 0o644)
-	_, err := s.ToggleMod("modded", "On", true)
+	write(t, filepath.Join(s.dirs.Library(), "On/manifest.json"), "{}", 0o644)
+	write(t, filepath.Join(s.dirs.Library(), "Off/manifest.json"), "{}", 0o644)
+	_, err = s.ToggleMod("modded", "On", true)
 	must(t, err)
 
 	for _, profile := range []string{"vanilla", ""} {
@@ -216,7 +245,7 @@ func TestLaunch(t *testing.T) {
 			t.Errorf("still running: %+v, %v", state.GameState, err)
 		}
 	}
-	links, err := os.ReadDir(filepath.Join(home, "Library/Application Support/Starpatch/staging"))
+	links, err := os.ReadDir(s.dirs.Staging())
 	must(t, err)
 	if len(links) != 2 || links[0].Name() != "On" || links[1].Name() != "SaveBackup" {
 		t.Errorf("staging has %v", links)
@@ -229,11 +258,14 @@ func TestLaunch(t *testing.T) {
 // The version is written in several files that each need it in their own way.
 func TestVersionIsTheSameEverywhere(t *testing.T) {
 	for file, text := range map[string]string{
-		"build/config.yml":            `version: "` + Version + `"`,
-		"build/darwin/Info.plist":     "<string>" + Version + "</string>",
-		"build/darwin/Info.dev.plist": "<string>" + Version + "</string>",
-		"frontend/package.json":       `"version": "` + Version + `"`,
-		"frontend/package-lock.json":  `"version": "` + Version + `"`,
+		"build/config.yml":                   `version: "` + Version + `"`,
+		"build/darwin/Info.plist":            "<string>" + Version + "</string>",
+		"build/darwin/Info.dev.plist":        "<string>" + Version + "</string>",
+		"build/windows/info.json":            `"ProductVersion": "` + Version + `"`,
+		"build/windows/wails.exe.manifest":   `version="` + Version + `.0"`,
+		"build/windows/nsis/wails_tools.nsh": `INFO_PRODUCTVERSION "` + Version + `"`,
+		"frontend/package.json":              `"version": "` + Version + `"`,
+		"frontend/package-lock.json":         `"version": "` + Version + `"`,
 	} {
 		data, err := os.ReadFile(filepath.Join("../..", file))
 		must(t, err)

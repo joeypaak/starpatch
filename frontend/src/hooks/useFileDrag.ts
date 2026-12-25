@@ -33,7 +33,7 @@ export function useFileDrag(): boolean {
     };
     const onDrop = (event: DragEvent) => {
       if (hasFiles(event)) event.preventDefault();
-      // Go gets the full paths from macOS and sends them as "files_dropped".
+      // Go gets the full paths from the system and sends them as "files_dropped".
       reset();
     };
 

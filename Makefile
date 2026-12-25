@@ -16,15 +16,11 @@ bindings:
 dev:
 	wails3 task dev
 
-test: bindings
-	go test ./...
-	npm --prefix frontend test
+test:
+	wails3 task test
 
-lint: bindings
-	@test -z "$$(gofmt -l main.go internal)" || { gofmt -d main.go internal; exit 1; }
-	go mod tidy -diff
-	go vet ./...
-	npm --prefix frontend run typecheck
+lint:
+	wails3 task lint
 
 build:
 	wails3 task build

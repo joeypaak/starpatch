@@ -1,4 +1,5 @@
 import type { LanguageCode } from "./api/types";
+import { isWindows } from "./lib/platform";
 
 const en = {
   navMods: "Mods",
@@ -39,7 +40,7 @@ const en = {
   profileReorderFailed: "Could not save profile order. The previous order has been restored.",
   profileReorderRestartRequired: "Restart Starpatch to reorder profiles",
   profileReorderRestartHint:
-    "The desktop backend has not loaded this feature yet. Quit and relaunch Starpatch, or restart make dev.",
+    "The desktop backend has not loaded this feature yet. Quit and relaunch Starpatch, or restart the development version.",
   cancel: "Cancel",
   create: "Create",
   save: "Save",
@@ -137,7 +138,7 @@ const en = {
   settingsLanguageSection: "Language",
   settingsLanguage: "Display language",
   settingsLanguageDesc: "Choose the interface language.",
-  settingsMacosSection: "macOS Integration",
+  settingsSystemSection: "macOS Integration",
   settingsMenuBar: "Show in Menu Bar",
   settingsMenuBarDesc: "Keep a quick-launch Starpatch icon in the macOS menu bar.",
   settingsAboutSection: "About",
@@ -194,7 +195,7 @@ const ko: typeof en = {
   profileReorderFailed: "프로필 순서를 저장하지 못해 이전 순서로 되돌렸습니다.",
   profileReorderRestartRequired: "프로필 순서를 변경하려면 Starpatch를 다시 시작하세요",
   profileReorderRestartHint:
-    "데스크톱 백엔드에 아직 이 기능이 로드되지 않았습니다. Starpatch를 종료 후 다시 실행하거나 make dev를 다시 시작하세요.",
+    "데스크톱 백엔드에 아직 이 기능이 로드되지 않았습니다. Starpatch를 종료 후 다시 실행하거나 개발 버전을 다시 시작하세요.",
   cancel: "취소",
   create: "만들기",
   save: "저장",
@@ -291,7 +292,7 @@ const ko: typeof en = {
   settingsLanguageSection: "언어",
   settingsLanguage: "표시 언어",
   settingsLanguageDesc: "인터페이스에 사용할 언어를 선택하세요.",
-  settingsMacosSection: "macOS 통합",
+  settingsSystemSection: "macOS 통합",
   settingsMenuBar: "메뉴 막대에 표시",
   settingsMenuBarDesc: "macOS 상단 메뉴 막대에 Starpatch 빠른 실행 아이콘을 표시합니다.",
   settingsAboutSection: "정보",
@@ -312,6 +313,28 @@ const ko: typeof en = {
 
 export type Messages = typeof en;
 
+/** What is called something else on Windows. */
+const windows: Record<LanguageCode, Partial<Messages>> = {
+  en: {
+    settingsThemeDesc: "Match Windows appearance or lock Light / Dark.",
+    settingsSystemSection: "Windows Integration",
+    settingsMenuBar: "Show in System Tray",
+    settingsMenuBarDesc: "Keep a quick-launch Starpatch icon in the corner of the taskbar.",
+    smapiBuiltinsDesc: "Link ConsoleCommands and SaveBackup into every modded launch.",
+  },
+  ko: {
+    reveal: "폴더 열기",
+    settingsThemeDesc: "Windows 설정을 따르거나 라이트/다크 모드를 고정합니다.",
+    settingsSystemSection: "Windows 통합",
+    settingsMenuBar: "시스템 트레이에 표시",
+    settingsMenuBarDesc: "작업 표시줄 모서리에 Starpatch 빠른 실행 아이콘을 표시합니다.",
+  },
+};
+
+const messages: Record<LanguageCode, Messages> = isWindows
+  ? { en: { ...en, ...windows.en }, ko: { ...ko, ...windows.ko } }
+  : { en, ko };
+
 export function getMessages(lang: LanguageCode): Messages {
-  return lang === "ko" ? ko : en;
+  return messages[lang] ?? en;
 }

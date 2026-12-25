@@ -35,7 +35,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 003 — Symlink staging via `--mods-path`, direct SMAPI launch, and versioned JSON state
 
 - **Date:** 2026-12-01
-- **Status:** Accepted. The host is Go since 014, and 013 added the `.app` and disk image.
+- **Status:** Accepted. The host is Go since 014, 013 added the `.app` and disk image, and 019 added Windows.
 - **Context:** Profiles need fast, zero-duplication mod switching without mutating Stardew Valley's default `Mods/` folder, and user data must survive the future Python → Rust migration untouched.
 - **Decision:** Keep a single managed `library/` and rebuild a symlinked `staging/` directory only at launch time, passed to `StardewModdingAPI --mods-path <staging>` via direct subprocess execution (no Terminal window popup). Store profiles and settings as versioned plain JSON files (`schema_version` + atomic writes) under the OS app-data directory (`~/Library/Application Support/Starpatch/` on macOS). Defer `.app` bundling and paid Apple signing/notarization during the development phase.
 - **Consequences:**
@@ -124,7 +124,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 012 — Deliver tested macOS executables through GitHub Actions
 
 - **Date** 2026-12-12
-- **Status** Accepted. 013 changed the file format, and 014 the tag and branch names.
+- **Status** Accepted. 013 changed the file format, and 014 and 019 the tag and branch names.
 - **Decision** Use the Makefile on native Apple Silicon and Intel runners. Keep build jobs read-only. Only a Tauri prerelease tag matching the Cargo base version and pointing to a commit on `migration/tauri-rust` can create a draft prerelease, using a separate job with contents write access and no source checkout.
 - **Consequences** The release job verifies and uploads the same archives produced by the build matrix. Publication stays manual while app bundling, Developer ID signing and notarization remain deferred.
 
@@ -138,7 +138,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 014 — Replace Tauri and Rust with Wails 3 and Go
 
 - **Date** 2026-12-24
-- **Status** Accepted. Supersedes 010 and the tag and branch names in 012.
+- **Status** Accepted. Supersedes 010 and the tag and branch names in 012. 019 changed those names again.
 - **Context** The maintainer reads TypeScript and Python and is learning Go, but doesn't read Rust. Sokgi made the same move first.
 - **Decision** Rewrite the host in Go with the same behavior, v1 data files and React UI. Use Wails' generated, typed bindings instead of string command names and `{ok, data, error}` envelopes. Prefer the standard library: the only direct dependencies are Wails and `golang.org/x/sys`. Preview tags are `v<version>-wails.<n>` on `migration/wails-go`.
 - **Consequences** Existing libraries and profiles work in place. The development, test, lint and release commands need Go, Node and the `wails3` command instead of Rust. The oldest supported system is macOS 13.
@@ -177,3 +177,19 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
   - The system's Reduce Motion always wins. In Reduced, one rule in `motion.css` stops every movement, so components need no `motion-reduce:` classes.
 - **Why** Making only Default look like Sokgi left most of the app, and the four other schemes, in another style. As separate settings, any colors go with either design.
 - **Consequences** Schemes with a strong main color keep it on their main buttons, which get the rounded look of Sokgi's Record button. New parts need a `data-slot`; to be lit as well, they go into `LIT` in `mouseLight.ts` and the matching list in `design.css`. Opening and closing is animated by `motion.css` instead of `tw-animate-css`, which is no longer installed. So the `animate-in` classes of a newly added shadcn/ui popup do nothing: remove them, and add its `data-slot` to `motion.css`. The code is copied, so changes in Sokgi have to be copied by hand.
+
+## 019 — Windows, next to macOS
+
+- **Date** 2026-12-24
+- **Status** Accepted. Supersedes the tag and branch names in 014.
+- **Context** The maintainer also has a Windows PC and wants to use and develop Starpatch on both. Sokgi already runs on both.
+- **Decision**
+  - One code base. `system_darwin.go` and `system_windows.go` have the same functions, so the compiler says when one is missing.
+  - No C code on Windows. A PC needs only Git, Go, Node, NSIS and `wails3` to build Starpatch, and a Mac can build it too.
+  - Junctions instead of symlinks in `staging/`, because Windows only lets administrators and developers make symlinks.
+  - Data in `%LOCALAPPDATA%` and not in the roaming folder, which some companies and schools copy to a server: a library can be large.
+  - An NSIS installer for the current user only, as in Sokgi, which needs no administrator. Uninstalling keeps the user's data.
+  - Windows keeps its own title bar, colored like the page, instead of one drawn by us. Its buttons, snapping and accessibility then work as everywhere.
+  - `Taskfile.yml` has the test and lint steps, because Windows has no `make`.
+  - The migration is over: work happens on `main`, and preview tags are `v<version>-preview.<n>`. GitHub builds, installs, opens and uninstalls the Windows app for every pull request.
+- **Consequences** The installer is not signed, so Windows warns about it. The Xbox version of the game isn't found by itself. The Windows files were copied from Sokgi, so changes there have to be copied by hand.

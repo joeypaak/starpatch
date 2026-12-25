@@ -1,6 +1,8 @@
-// Package desktop is Starpatch as an app on your Mac: its windows, menus and the
-// menu bar icon. It connects the Go Service (internal/app) to the web frontend
-// through Wails.
+// Package desktop is Starpatch as an app on your computer: its windows, menus and
+// the icon in the menu bar or taskbar. It connects the Go Service (internal/app)
+// to the web frontend through Wails.
+//
+// system_darwin.go and system_windows.go have what is different on each system.
 package desktop
 
 import (
@@ -28,6 +30,9 @@ func Run(frontend fs.FS) error {
 	if err != nil {
 		return err
 	}
+	dirs := platform.DirsFor(home)
+	// If the settings can't be read, the main window says so.
+	settings, settingsErr := store.New(dirs.Data).Settings()
 
 	// The Service needs the Wails app (for events and dialogs) and Wails needs the
 	// Service (to offer its methods). We break the circle by filling in wails and
@@ -37,7 +42,7 @@ func Run(frontend fs.FS) error {
 	emit := func(eventType string, payload any) {
 		wails.Event.Emit("starpatch:event", Event{Type: eventType, Payload: payload})
 	}
-	service := app.New(home, app.Host{
+	service := app.New(dirs, app.Host{
 		Emit: emit,
 		PickFolder: func() (string, error) {
 			return wails.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).
@@ -57,7 +62,15 @@ func Run(frontend fs.FS) error {
 	})
 	windows := &Windows{}
 
-	wails = application.New(application.Options{
+	var main *application.WebviewWindow
+	show := func() {
+		if main != nil {
+			main.Show()
+			main.UnMinimise()
+			main.Focus()
+		}
+	}
+	options := application.Options{
 		Name:        "Starpatch",
 		Description: "Mod manager for Stardew Valley",
 		Services: []application.Service{
@@ -65,11 +78,13 @@ func Run(frontend fs.FS) error {
 			application.NewService(windows),
 		},
 		Assets: application.AssetOptions{Handler: application.AssetFileServerFS(frontend)},
-	})
+	}
+	setupApp(&options, dirs, show)
+	wails = application.New(options)
 	windows.wails = wails
-	wails.Menu.Set(appMenu(wails, windows))
+	setupMenu(wails, windows)
 
-	main := wails.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := application.WebviewWindowOptions{
 		Name:           "main",
 		Title:          "Starpatch",
 		Width:          620,
@@ -77,49 +92,28 @@ func Run(frontend fs.FS) error {
 		MinWidth:       480,
 		MinHeight:      580,
 		EnableFileDrop: true,
-		Mac:            application.MacWindow{TitleBar: application.MacTitleBarHidden},
 		URL:            "/",
-	})
+	}
+	setupWindow(&window, settings.Theme)
+	main = wails.Window.NewWithOptions(window)
 	main.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-		finishWindow(main.NativeWindow())
+		finishWindow(main)
 	})
 	// Without the main window there is nothing left to do, even if About is open.
 	main.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { wails.Quit() })
 
-	// Only macOS knows the full paths of dropped files, so the frontend imports
-	// those and not the files that its own drop event has.
+	// Only the system knows the full paths of dropped files, so the frontend
+	// imports those and not the files that its own drop event has.
 	none := struct{}{} // An empty payload: {} in JSON.
-	main.OnWindowEvent(events.Mac.WindowFileDraggingEntered, func(*application.WindowEvent) { emit("files_entered", none) })
-	main.OnWindowEvent(events.Mac.WindowFileDraggingExited, func(*application.WindowEvent) { emit("files_left", none) })
+	watchDrags(main, func() { emit("files_entered", none) }, func() { emit("files_left", none) })
 	main.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		emit("files_dropped", map[string][]string{"paths": e.Context().DroppedFiles()})
 	})
 
-	tray = newTray(wails, main, func() { emit("launch_requested", none) })
-	// If the settings can't be read, the main window says so.
-	if settings, err := store.New(platform.DirsFor(home).Data).Settings(); err == nil {
+	tray = newTray(wails, show, func() { emit("launch_requested", none) })
+	if settingsErr == nil {
 		setAppearance(settings.Theme)
 		tray.setVisible(settings.ShowInMenuBar)
 	}
 	return wails.Run()
-}
-
-// appMenu is the menu at the top of the screen. It is Wails' own, without the
-// developer items and with our About window.
-func appMenu(wails *application.App, windows *Windows) *application.Menu {
-	menu := wails.Menu.New()
-	own := menu.AddSubmenu("Starpatch")
-	own.Add("About Starpatch").OnClick(func(*application.Context) { windows.OpenAbout() })
-	own.AddSeparator()
-	own.AddRole(application.ServicesMenu)
-	own.AddSeparator()
-	own.AddRole(application.Hide)
-	own.AddRole(application.HideOthers)
-	own.AddRole(application.UnHide)
-	own.AddSeparator()
-	own.AddRole(application.Quit)
-	menu.AddRole(application.FileMenu)
-	menu.AddRole(application.EditMenu) // Without it, Cmd+C and Cmd+V don't work.
-	menu.AddRole(application.WindowMenu)
-	return menu
 }

@@ -267,6 +267,17 @@
   margin-bottom: 8px;
 }
 
+/* Windows draws its own title bar, so here the height is 0 and the title in it
+   has to go. */
+[data-platform="windows"] .native-titlebar {
+  overflow: hidden;
+}
+
+/* On macOS, scrollbars are thin already and hide by themselves. */
+[data-platform="windows"] * {
+  scrollbar-width: thin;
+}
+
 /* Dragging here moves the window. Wails looks for this variable. */
 .drag-region {
   --wails-draggable: drag;
@@ -276,7 +287,7 @@
   --font-heading: var(--font-sans);
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

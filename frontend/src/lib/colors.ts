@@ -46,25 +46,31 @@ function currentValues(root: HTMLElement): Keyframe {
 }
 
 let running: Animation | null = null;
+let background = ""; // of the page, when it has finished changing
 
 /**
  * Switches the page to other colors. With `glide`, every color moves there at
- * the same pace, and the page stays usable meanwhile.
+ * the same pace, and the page stays usable meanwhile. Returns the new background.
  */
-export function switchColors(scheme: ColorScheme, dark: boolean, glide: boolean) {
+export function switchColors(scheme: ColorScheme, dark: boolean, glide: boolean): string {
   const root = document.documentElement;
   const wasDark = root.classList.contains("dark");
-  if (root.dataset.theme === scheme && wasDark === dark) return;
+  background ||= getComputedStyle(root).getPropertyValue("--background");
+  if (root.dataset.theme === scheme && wasDark === dark) return background;
   const apply = () => {
     root.dataset.theme = scheme;
     root.classList.toggle("dark", dark);
   };
-  if (!glide) return apply();
+  if (!glide) {
+    apply();
+    return (background = getComputedStyle(root).getPropertyValue("--background"));
+  }
 
   const before = currentValues(root); // halfway, if it is still changing
   running?.cancel();
   apply();
   const after = currentValues(root);
+  background = String(after["--background"]);
   const steps = [before, after];
   if (wasDark !== dark) {
     const thin: Keyframe = { offset: dark ? 1 - THIN_PART : THIN_PART };
@@ -84,4 +90,5 @@ export function switchColors(scheme: ColorScheme, dark: boolean, glide: boolean)
     root.removeAttribute("data-colors-gliding");
     running = null;
   };
+  return background;
 }

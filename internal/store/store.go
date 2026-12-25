@@ -15,6 +15,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/joeypaak/starpatch/internal/platform"
 )
 
 const schemaVersion = 1
@@ -56,8 +58,8 @@ func read(path string, v any) (bool, error) {
 	return true, nil
 }
 
-// save writes v to a new file next to path and then renames it. If the Mac
-// loses power halfway, the old file is still complete.
+// save writes v to a new file next to path and then renames it. If the
+// computer loses power halfway, the old file is still complete.
 func save(path string, v any) error {
 	var data bytes.Buffer
 	encoder := json.NewEncoder(&data)
@@ -82,5 +84,5 @@ func save(path string, v any) error {
 	if err := errors.Join(err, tmp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	return platform.Rename(tmp.Name(), path)
 }

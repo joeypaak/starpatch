@@ -14,6 +14,8 @@ frontend/.vite/
 frontend/bindings/
 build/darwin/icons.icns
 build/darwin/Assets.car
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+*.syso
 bin/
 .task/
 .wails/

@@ -1,0 +1,46 @@
+version: '3'
+
+includes:
+  common: ../Taskfile.yml
+
+# These also work on a Mac, with GOOS=windows: Starpatch for Windows has no C code.
+vars:
+  EXE: "{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+  # On Windows, NSIS doesn't make its command known to the terminal.
+  MAKENSIS: '{{if eq OS "windows"}}C:/Program Files (x86)/NSIS/makensis.exe{{else}}makensis{{end}}'
+
+tasks:
+  build:
+    summary: Builds bin/Starpatch.exe
+    deps:
+      - task: common:build:frontend
+        vars:
+          DEV: '{{.DEV}}'
+    cmds:
+      # The icon, the version and the manifest. Go picks up .syso files by itself.
+      - >-
+        wails3 generate syso -arch amd64 -icon build/windows/icon.ico
+        -manifest build/windows/wails.exe.manifest -info build/windows/info.json
+        -out starpatch_windows_amd64.syso
+      - go build {{.FLAGS}} -o "{{.EXE}}"
+    vars:
+      # In development, the program keeps a console for its messages, and another
+      # name for Windows (see identifier in internal/desktop/system_windows.go).
+      FLAGS: '{{if eq .DEV "true"}}-buildvcs=false -gcflags=all="-l" -ldflags="-X github.com/joeypaak/starpatch/internal/desktop.identifier=sh.paak.starpatch.dev"{{else}}-tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui"{{end}}'
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: 0
+
+  package:
+    summary: Builds the installer, bin/Starpatch-setup.exe. Needs NSIS.
+    deps:
+      - task: build
+    cmds:
+      # Installs the web view on PCs that don't have it yet (Windows 11 does).
+      - wails3 generate webview2bootstrapper -dir build/windows/nsis
+      - cd build/windows/nsis && "{{.MAKENSIS}}" -V2 project.nsi
+
+  run:
+    cmds:
+      - '"{{.EXE}}"'

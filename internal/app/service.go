@@ -19,7 +19,8 @@ import (
 )
 
 // Version is the app's version. When it changes, change it in build/config.yml,
-// build/darwin/*.plist and frontend/package.json too (a test compares them).
+// build/darwin/*.plist, build/windows and frontend/package.json too (a test
+// compares them).
 const Version = "0.1.0"
 
 // Host is what internal/desktop does for this package, so that it doesn't depend
@@ -84,9 +85,8 @@ type Service struct {
 	installing bool
 }
 
-// New makes a Service for the user with this home folder.
-func New(home string, host Host) *Service {
-	dirs := platform.DirsFor(home)
+// New makes a Service that works in these folders.
+func New(dirs platform.Dirs, host Host) *Service {
 	return &Service{dirs: dirs, store: store.New(dirs.Data), host: host}
 }
 
@@ -167,7 +167,7 @@ func (s *Service) GetAboutState() (AboutState, error) {
 	return AboutState{Settings: settings, Status: s.detect(settings)}, nil
 }
 
-// RevealPath opens a place in Finder: "game", "library", "staging", "app_data"
+// RevealPath opens a place in Finder or File Explorer: "game", "library", "staging", "app_data"
 // or "smapi_log".
 func (s *Service) RevealPath(kind string) error {
 	s.mu.Lock()

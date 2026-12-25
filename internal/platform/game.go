@@ -8,18 +8,10 @@ import (
 	"path/filepath"
 )
 
-// The game's program files. When SMAPI installs itself it renames the game's
-// own "StardewValley" to "StardewValley-original".
-const (
-	smapiBinary    = "StardewModdingAPI"
-	originalBinary = "StardewValley-original"
-	gameBinary     = "StardewValley"
-)
-
 // SMAPIBuiltins are the mods that come with SMAPI, in the game's Mods folder.
 var SMAPIBuiltins = []string{"ConsoleCommands", "SaveBackup"}
 
-// Status is what Starpatch found on this Mac.
+// Status is what Starpatch found on this computer.
 //
 // Go note: a pointer (*string) can be nil, which becomes null in JSON. A plain
 // string can only be empty.
@@ -39,56 +31,42 @@ type Status struct {
 }
 
 // Detect looks for the game: first in the folder the user chose (may be nil),
-// then where Steam and GOG put it.
+// then where stores put it.
 func Detect(dirs Dirs, custom *string) Status {
 	status := Status{
-		Platform:     "macos",
+		Platform:     systemName,
 		AppDataDir:   dirs.Data,
 		LibraryDir:   dirs.Library(),
 		StagingDir:   dirs.Staging(),
 		GameSource:   "none",
 		SMAPILogPath: dirs.SMAPILog(),
 	}
-	places := []struct{ source, path string }{
-		{"steam", filepath.Join(dirs.Home, "Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS")},
-		{"gog", "/Applications/Stardew Valley.app"},
-	}
+	places := dirs.Games()
 	if custom != nil {
-		places = append([]struct{ source, path string }{{"custom", *custom}}, places...)
+		places = append([]Place{{"custom", *custom}}, places...)
 	}
 	for _, place := range places {
-		game, ok := gameFolder(place.path)
+		game, ok := gameFolder(place.Path)
 		if !ok {
 			continue
 		}
 		status.GameFound = true
 		status.GameDir = &game
-		status.GameSource = place.source
+		status.GameSource = place.Source
 		status.SMAPIPath = fileIn(game, smapiBinary)
 		status.SMAPIInstalled = status.SMAPIPath != nil
-		if status.SMAPIInstalled {
-			status.VanillaExecutable = fileIn(game, originalBinary)
-		}
-		if status.VanillaExecutable == nil {
-			status.VanillaExecutable = fileIn(game, gameBinary)
-		}
+		status.VanillaExecutable = vanilla(game, status.SMAPIInstalled)
 		break
 	}
 	return status
 }
 
-// gameFolder finds the folder with the game's programs. People may point at
-// that folder, at the app, or at the folder the app is in.
+// gameFolder finds the folder with the game's programs in or near root.
 func gameFolder(root string) (string, bool) {
-	for _, dir := range []string{
-		root,
-		filepath.Join(root, "Contents/MacOS"),
-		filepath.Join(root, "Stardew Valley.app/Contents/MacOS"),
-	} {
-		for _, name := range []string{smapiBinary, originalBinary, gameBinary} {
-			if fileIn(dir, name) != nil {
-				return dir, true
-			}
+	for _, folder := range programFolders {
+		dir := filepath.Join(root, folder)
+		if fileIn(dir, smapiBinary) != nil || vanilla(dir, true) != nil {
+			return dir, true
 		}
 	}
 	return "", false
@@ -123,9 +101,23 @@ func LaunchModded(dirs Dirs, status Status, mods []string) (*exec.Cmd, error) {
 }
 
 // start runs the game in its own folder. The caller must Wait for it.
+//
+// SMAPI reads commands from its console, and asks again right away when there is
+// nothing to read. That would keep a processor core busy for the whole game. So
+// it gets an input that stays open and never says anything: a pipe. The game
+// holds both of its ends, so that it stays open after Starpatch has quit.
 func start(status Status, cmd *exec.Cmd) (*exec.Cmd, error) {
+	output, input, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer output.Close()
+	defer input.Close()
 	cmd.Dir = *status.GameDir
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.Stdin = output
+	if err := prepare(cmd, input); err != nil {
+		return nil, err
+	}
 	return cmd, cmd.Start()
 }
 
@@ -133,7 +125,7 @@ func start(status Status, cmd *exec.Cmd) (*exec.Cmd, error) {
 // folder first and swaps it in at the end, so a failure keeps the old one.
 func stage(dirs Dirs, mods []string) error {
 	staging := dirs.Staging()
-	if IsSymlink(staging) {
+	if IsLink(staging) {
 		return errors.New("Refusing to replace a linked staging directory")
 	}
 	if err := os.MkdirAll(dirs.Data, 0o755); err != nil {
@@ -154,13 +146,13 @@ func stage(dirs Dirs, mods []string) error {
 		if info, err := os.Stat(mod); err != nil || !info.IsDir() {
 			continue
 		}
-		err := os.Symlink(mod, filepath.Join(next, filepath.Base(mod)))
+		err := Link(mod, filepath.Join(next, filepath.Base(mod)))
 		if err != nil && !errors.Is(err, os.ErrExist) {
 			return err
 		}
 	}
-	if err := os.Rename(staging, filepath.Join(tmp, "old")); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := Rename(staging, filepath.Join(tmp, "old")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("Could not replace the staging directory: %w", err)
 	}
-	return os.Rename(next, staging)
+	return Rename(next, staging)
 }

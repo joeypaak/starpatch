@@ -23,7 +23,7 @@ func (w *Windows) OpenAbout() {
 		}
 		return
 	}
-	about := w.wails.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := application.WebviewWindowOptions{
 		Name:                "about",
 		Title:               "About Starpatch",
 		Width:               360,
@@ -32,23 +32,30 @@ func (w *Windows) OpenAbout() {
 		DisableResize:       true,
 		MinimiseButtonState: application.ButtonDisabled,
 		MaximiseButtonState: application.ButtonDisabled,
-		Mac:                 application.MacWindow{TitleBar: application.MacTitleBarHidden},
 		URL:                 "/?window=about",
-	})
+	}
+	setupWindow(&window, "system") // Hidden until its page has set the colors.
+	about := w.wails.Window.NewWithOptions(window)
 	about.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
-		finishWindow(about.NativeWindow())
+		finishWindow(about)
 	})
 }
 
-// TitlebarHeight returns how high the page's own title bar has to be, so that its
-// text is level with the window's red, yellow and green buttons.
+// TitlebarHeight returns how high the title bar is that the page has to draw, or
+// 0 if the system draws one.
 //
 // Go note: Wails fills in ctx, the frontend calls this without arguments.
 func (w *Windows) TitlebarHeight(ctx context.Context) float64 {
 	if window, ok := ctx.Value(application.WindowKey).(application.Window); ok {
-		if height := titlebarHeight(window.NativeWindow()); height > 0 {
-			return height
-		}
+		return titlebarHeight(window)
 	}
-	return 28
+	return 0
+}
+
+// ColorTitlebar gives the title bar that Windows draws the colors of the page:
+// dark or light buttons, and this background. On macOS it does nothing.
+func (w *Windows) ColorTitlebar(ctx context.Context, dark bool, red, green, blue uint8) {
+	if window, ok := ctx.Value(application.WindowKey).(application.Window); ok {
+		colorTitlebar(window, dark, red, green, blue)
+	}
 }

@@ -163,7 +163,7 @@ export function SettingsPage({
           </SettingRow>
         </Section>
 
-        <Section title={t.settingsMacosSection}>
+        <Section title={t.settingsSystemSection}>
           <SettingRow title={t.settingsMenuBar} description={t.settingsMenuBarDesc}>
             <Switch
               checked={settings.show_in_menu_bar}
