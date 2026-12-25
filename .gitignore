@@ -10,7 +10,7 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
-# Wails: made by `make bindings` and the builds
+# Wails: made by `wails3 task common:generate:bindings` and the builds
 frontend/bindings/
 build/darwin/icons.icns
 build/darwin/Assets.car

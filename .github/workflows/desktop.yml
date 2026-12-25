@@ -59,14 +59,14 @@ jobs:
             echo "::error::Tag must point to a commit on main"
             exit 1
           fi
-      - name: Install locked dependencies
-        run: make install
+      - name: Install wails3
+        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
       - name: Lint and typecheck
-        run: make lint
+        run: wails3 task lint
       - name: Run Go and frontend tests
-        run: make test
+        run: wails3 task test
       - name: Build macOS app and DMG
-        run: make dmg
+        run: wails3 task darwin:package:dmg
       - name: Verify app, icon catalog and disk image
         env:
           ARCH: ${{ matrix.arch }}
@@ -169,6 +169,35 @@ jobs:
         with:
           name: windows-screen
           path: bin/screen.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Works on Starpatch like the README says for a PC. A release doesn't need it.
+  wsl:
+    name: Develop in WSL
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Ubuntu
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          wsl --install Ubuntu --no-launch
+          wsl -d Ubuntu -u root -- uname -a
+      - name: Install, lint, test, build and run in WSL
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          wsl -d Ubuntu -u root -- bash .github/wsl-check.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: wsl-screen
+          path: screen.png
           if-no-files-found: ignore
           retention-days: 14
 

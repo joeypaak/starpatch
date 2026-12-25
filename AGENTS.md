@@ -4,17 +4,17 @@
 
 ## Commands
 
-Windows has no `make`: use `wails3 task dev`, `test`, `lint`, `build` and `package`.
+On Windows, work in WSL: `wails3` there builds, tests and opens the Windows app. Put `GOOS=windows` before `go` commands.
 
-- **Dev (Vite HMR + app window):** `make dev`
-- **All tests:** `make test`
-- **Lint & typecheck:** `make lint`
-- **Production desktop build:** `make build`
-- **macOS app and disk image:** `make dmg`
-- **Windows installer, also on a Mac:** `wails3 task package GOOS=windows`
+- **Dev (Vite HMR + app window):** `wails3 dev`
+- **All tests:** `wails3 task test`
+- **Lint & typecheck:** `wails3 task lint`
+- **Production desktop build:** `wails3 build`
+- **macOS app and disk image:** `wails3 task darwin:package:dmg`
+- **Windows installer, also on a Mac:** `wails3 package GOOS=windows`
 - **Check that Windows code compiles, on a Mac:** `GOOS=windows CGO_ENABLED=0 go vet ./...`
 - **Single backend test:** `go test ./internal/<package> -run <name>`
-- **TypeScript bindings, after changing a Go method:** `make bindings`
+- **TypeScript bindings, after changing a Go method:** `wails3 task common:generate:bindings`
 - **Single frontend test:** `npm --prefix frontend test -- <file>`
 
 ## Docs

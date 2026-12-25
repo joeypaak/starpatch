@@ -2,7 +2,9 @@
 
 ## Desktop host
 
-Starpatch uses Wails 3 on macOS and Windows. `main.go` embeds the built frontend in the executable. `Taskfile.yml` holds the tasks and `build/` the build steps: `build/darwin` has the `Info.plist` files, `build/windows` the manifest and the NSIS installer. The Makefile is the short way to run the tasks on a Mac.
+Starpatch uses Wails 3 on macOS and Windows. `main.go` embeds the built frontend in the executable. `Taskfile.yml` holds the tasks and `build/` the build steps: `build/darwin` has the `Info.plist` files, `build/windows` the manifest and the NSIS installer. `wails3 dev`, `wails3 build` and `wails3 package` run those tasks too.
+
+There is no Linux version. On Linux, which is WSL on a Windows PC, `Taskfile.yml` builds for Windows. Go, Node, Vite and the frontend tests run in Linux. WSL starts the Windows programs that Go makes, which are the app and the Go tests, in Windows. The app reaches Vite through `localhost`, which WSL shares with Windows, and gets Vite's address through `WSLENV`.
 
 ### Go packages under `internal/`
 
@@ -18,7 +20,7 @@ In `desktop` and `platform`, `system_darwin.go` and `system_windows.go` have the
 
 ## Frontend and IPC
 
-React, Zustand and react-virtuoso use the typed functions in `frontend/src/api/client.ts`. Only `client.ts` and `transport.ts` import Wails. `make bindings` generates `frontend/bindings/` from the exported methods of `app.Service` and `desktop.Windows`; the folder isn't in git, and builds, tests and lint generate it first. The generated types have `string` where the app has a fixed set of values, so `client.ts` returns the narrower types from `types.ts`.
+React, Zustand and react-virtuoso use the typed functions in `frontend/src/api/client.ts`. Only `client.ts` and `transport.ts` import Wails. `wails3 task common:generate:bindings` generates `frontend/bindings/` from the exported methods of `app.Service` and `desktop.Windows`; the folder isn't in git, and builds, tests and lint generate it first. The generated types have `string` where the app has a fixed set of values, so `client.ts` returns the narrower types from `types.ts`.
 
 ### `frontend/src/`
 
