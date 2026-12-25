@@ -208,4 +208,4 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
   - So the Go tests are Windows programs too. `go test` starts them from WSL, without a window, and they use the real Windows folders, links and programs.
   - The development build keeps its console. WSL ends a Windows program together with its Linux side only if it has one, and `wails3 dev` needs that to restart the app.
   - GitHub's `windows` job still builds in Windows itself, so that a release doesn't depend on WSL. The `wsl` job checks the way of working described in the README.
-- **Consequences** An editor's Go plugin has to be told `GOOS=windows`. The project has to be in the Linux file system, because WSL doesn't report changes to files on `C:`.
+- **Consequences** An editor's Go plugin has to be told `GOOS=windows`. Ubuntu also finds programs of Windows, such as `npm`, so its own have to come first in `PATH`. The project has to be in the Linux file system, because WSL doesn't report changes to files on `C:`.

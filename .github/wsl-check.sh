@@ -9,7 +9,7 @@ apt-get install -yq git nsis
 snap wait system seed.loaded
 snap install go --classic
 snap install node --classic --channel=24
-export PATH=$PATH:/snap/bin:~/go/bin
+export PATH=/snap/bin:~/go/bin:$PATH
 CGO_ENABLED=0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 
 # In the Linux file system, like on a real PC.

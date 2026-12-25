@@ -82,7 +82,8 @@ If the terminal can't find `wails3`, add `~/go/bin` to your `PATH`.
    sudo apt update && sudo apt install -y git nsis
    sudo snap install go --classic
    sudo snap install node --classic --channel=24
-   echo 'export PATH=$PATH:~/go/bin' >> ~/.bashrc && source ~/.bashrc
+   # Ubuntu's own tools first. Otherwise it uses npm from Windows, if you have it.
+   echo 'export PATH=/snap/bin:~/go/bin:$PATH' >> ~/.bashrc && source ~/.bashrc
    # Without CGO_ENABLED=0, this may ask for a C compiler and Linux's web view.
    CGO_ENABLED=0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
    git clone https://github.com/joeypaak/starpatch ~/starpatch
