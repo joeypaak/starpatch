@@ -273,11 +273,6 @@
   overflow: hidden;
 }
 
-/* On macOS, scrollbars are thin already and hide by themselves. */
-[data-platform="windows"] * {
-  scrollbar-width: thin;
-}
-
 /* Dragging here moves the window. Wails looks for this variable. */
 .drag-region {
   --wails-draggable: drag;
@@ -317,6 +312,13 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* On macOS, scrollbars are thin already and hide by themselves. Placed in
+     @layer base so components that hide native scrollbars (such as Base UI's
+     ScrollArea) win over it. */
+  [data-platform="windows"] * {
+    scrollbar-width: thin;
   }
 
   html,
