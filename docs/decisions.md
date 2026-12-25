@@ -181,7 +181,7 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
 ## 019 — Windows, next to macOS
 
 - **Date** 2026-12-24
-- **Status** Accepted. Supersedes the tag and branch names in 014.
+- **Status** Accepted. Supersedes the tag and branch names in 014. 020 changes how to develop on a PC.
 - **Context** The maintainer also has a Windows PC and wants to use and develop Starpatch on both. Sokgi already runs on both.
 - **Decision**
   - One code base. `system_darwin.go` and `system_windows.go` have the same functions, so the compiler says when one is missing.
@@ -193,3 +193,19 @@ Format: **Date** · **Status** · **Context** · **Decision** · **Consequences*
   - `Taskfile.yml` has the test and lint steps, because Windows has no `make`.
   - The migration is over: work happens on `main`, and preview tags are `v<version>-preview.<n>`. GitHub builds, installs, opens and uninstalls the Windows app for every pull request.
 - **Consequences** The installer is not signed, so Windows warns about it. The Xbox version of the game isn't found by itself. The Windows files were copied from Sokgi, so changes there have to be copied by hand.
+
+---
+
+## 020 — Development on a PC happens in WSL
+
+- **Date** 2026-12-25
+- **Status** Accepted. Supersedes the tools on a PC in 019.
+- **Context** The maintainer dislikes developing on Windows itself and wants only the app to open there.
+- **Decision**
+  - All tools live in WSL. Nothing but WSL is installed on Windows.
+  - The commands are `wails3` commands, the same on a Mac and in WSL. The Makefile is gone: it only gave the tasks a second name, and Sokgi has none.
+  - On Linux, `Taskfile.yml` builds for Windows. A Linux version of `system_*.go` would be a third system to maintain, and its tests would say nothing about Windows.
+  - So the Go tests are Windows programs too. `go test` starts them from WSL, without a window, and they use the real Windows folders, links and programs.
+  - The development build keeps its console. WSL ends a Windows program together with its Linux side only if it has one, and `wails3 dev` needs that to restart the app.
+  - GitHub's `windows` job still builds in Windows itself, so that a release doesn't depend on WSL. The `wsl` job checks the way of working described in the README.
+- **Consequences** An editor's Go plugin has to be told `GOOS=windows`. The project has to be in the Linux file system, because WSL doesn't report changes to files on `C:`.

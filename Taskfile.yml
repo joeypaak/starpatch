@@ -1,14 +1,18 @@
 version: '3'
 
-# On a Mac, the Makefile is the short way to run these. Windows has no make, so
-# there it is `wails3 task test` and so on.
-
 vars:
   APP_NAME: "Starpatch"
   BIN_DIR: "bin"
   VITE_PORT: '{{.WAILS_VITE_PORT | default 1420}}'
-  # The system to build for: this one, or `wails3 task package GOOS=windows`.
+  # The system to build for: this one, or `wails3 package GOOS=windows` on a Mac.
   GOOS: '{{.GOOS | default OS}}'
+  # There is no Starpatch for Linux: Linux here is WSL, on a Windows PC. This is
+  # not in GOOS itself, because `wails3 package` overwrites that with "linux".
+  SYSTEM: '{{.GOOS | replace "linux" "windows"}}'
+
+# For the go commands in all tasks. WSL can start the Windows programs they make.
+env:
+  GOOS: '{{.SYSTEM}}'
 
 includes:
   common: ./build/Taskfile.yml
@@ -20,19 +24,19 @@ tasks:
   build:
     summary: Builds the program
     cmds:
-      - task: '{{.GOOS}}:build'
+      - task: '{{.SYSTEM}}:build'
         vars:
           DEV: '{{.DEV}}'
 
   package:
     summary: Builds Starpatch.app, or the installer for Windows
     cmds:
-      - task: '{{.GOOS}}:package'
+      - task: '{{.SYSTEM}}:package'
 
   run:
     summary: Runs what `build` has built
     cmds:
-      - task: '{{.GOOS}}:run'
+      - task: '{{.SYSTEM}}:run'
 
   test:
     summary: Runs the Go and frontend tests
@@ -49,8 +53,3 @@ tasks:
       - go mod tidy -diff
       - go vet ./...
       - npm --prefix frontend run typecheck
-
-  dev:
-    summary: Runs the app and restarts it when the code changes
-    cmds:
-      - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}

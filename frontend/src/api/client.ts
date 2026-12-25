@@ -1,5 +1,6 @@
 // What the UI can ask of Go: one function for each method of app.Service and
-// desktop.Windows. Wails generates frontend/bindings from them (`make bindings`).
+// desktop.Windows. Wails generates frontend/bindings from them (`wails3 task
+// common:generate:bindings`).
 import { Window } from "@wailsio/runtime";
 import * as Service from "../../bindings/github.com/joeypaak/starpatch/internal/app/service";
 import * as Windows from "../../bindings/github.com/joeypaak/starpatch/internal/desktop/windows";
