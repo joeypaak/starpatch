@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckIcon, CopyIcon, SparklesIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { cn } from "cn";
 import { toast } from "sonner";
 import {
@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppearance } from "@/hooks/useAppearance";
 import { getMessages } from "@/i18n";
+import appIcon from "../../../build/appicon.png";
 
 const PLATFORM_LABELS: Record<PlatformName, string> = {
   macos: "macOS",
@@ -143,12 +144,8 @@ export function AboutWindow() {
       {/* Main About Content */}
       <main className="flex min-h-0 flex-1 flex-col items-center justify-between px-6 pt-2 pb-6">
         <div className="flex flex-col items-center text-center">
-          <div
-            data-slot="about-mark"
-            className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20"
-          >
-            <SparklesIcon className="size-7 text-starlight" />
-          </div>
+          {/* The picture has its own empty border and shadow. */}
+          <img src={appIcon} alt="" draggable={false} className="mb-1 size-20" />
 
           <h1 className="text-xl font-bold tracking-[-0.02em]">
             starpatch <span className="text-starlight">✦</span>

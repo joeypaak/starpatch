@@ -235,11 +235,6 @@
   box-shadow: var(--look-raised);
 }
 
-[data-design="soft"] [data-slot="about-mark"] {
-  background-color: var(--raised);
-  box-shadow: var(--look-raised), 0 0 0 1px var(--border);
-}
-
 /* ---- Sunken ---- */
 
 /* A row of options (ToggleGroup without space in between). */
