@@ -115,17 +115,17 @@ The [starfruit SVG](build/appicon.icon/Assets/Starfruit.svg) recreates the suppl
 
 See the [architecture](docs/architecture.md) and [v1 specification](docs/specs/v1.md) for implementation details.
 
-## Preview releases
+## Releases
 
 [GitHub Actions](.github/workflows/desktop.yml) checks pull requests and pushes to `main`. Each macOS runner builds a DMG for its architecture. One Windows runner builds the installer, and also installs, opens and uninstalls it. Another one follows the WSL steps above and opens the app with `wails3 dev`. Workflow artifacts expire after 14 days.
 
-Tag a commit on `main` with `v<app version>-preview.<sequence>`, using a new positive sequence number for each preview. For example, for version 0.1.0 and sequence 1:
+Tag a commit on `main` with `v<app version>` for a release, or `v<app version>-preview.<sequence>` using a new positive sequence number for a preview. For example, for version 1.0.0:
 
 ```sh
-git tag -a v0.1.0-preview.1 origin/main -m "Starpatch preview 1"
-git push origin v0.1.0-preview.1
+git tag -a v1.0.0 origin/main -m "Starpatch v1.0.0"
+git push origin v1.0.0
 ```
 
-After all builds pass, the release job verifies the downloads and creates a draft prerelease using the built-in GitHub token. Review the notes and assets under **Releases** before publishing.
+After all builds pass, the release job verifies the downloads and creates a draft release (marked as a prerelease for `-preview.` tags) using the built-in GitHub token. Review the notes and assets under **Releases** before publishing.
 
 The version number is in several files. Change it in `internal/app/service.go`; `wails3 task test` then names the others that have to follow.

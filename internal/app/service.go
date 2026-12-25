@@ -21,7 +21,7 @@ import (
 // Version is the app's version. When it changes, change it in build/config.yml,
 // build/darwin/*.plist, build/windows and frontend/package.json too (a test
 // compares them).
-const Version = "0.1.0"
+const Version = "1.0.0"
 
 // Host is what internal/desktop does for this package, so that it doesn't depend
 // on Wails and its tests run without a window.

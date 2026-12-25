@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*-preview.*']
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 permissions:
@@ -45,14 +45,15 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version: 1.27.x
-      - name: Verify preview tag
+      - name: Verify release tag
         if: github.ref_type == 'tag'
         run: |
           version=$(plutil -extract CFBundleShortVersionString raw build/darwin/Info.plist)
+          stable="v$version"
           prefix="v$version-preview."
           sequence="${GITHUB_REF_NAME#"$prefix"}"
-          if [[ "$sequence" == "$GITHUB_REF_NAME" || ! "$sequence" =~ ^[1-9][0-9]*$ ]]; then
-            echo "::error::Expected tag ${prefix}<positive integer>"
+          if [[ "$GITHUB_REF_NAME" != "$stable" && ( "$sequence" == "$GITHUB_REF_NAME" || ! "$sequence" =~ ^[1-9][0-9]*$ ) ]]; then
+            echo "::error::Expected tag ${stable} or ${prefix}<positive integer>"
             exit 1
           fi
           if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
@@ -202,7 +203,7 @@ jobs:
           retention-days: 14
 
   release:
-    name: Draft GitHub prerelease
+    name: Draft GitHub release
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [macos, windows]
     runs-on: ubuntu-latest
@@ -222,6 +223,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          flags=(--verify-tag --draft --generate-notes --title "Starpatch $GITHUB_REF_NAME")
+          if [[ "$GITHUB_REF_NAME" == *-preview.* ]]; then
+            flags+=(--prerelease)
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --draft --prerelease --generate-notes --title "Starpatch $GITHUB_REF_NAME" \
+            "${flags[@]}" \
             dist/*.dmg dist/*.exe dist/*.sha256

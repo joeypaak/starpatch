@@ -79,7 +79,7 @@ export function AboutWindow() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const version = state?.status.app_version ?? "0.1.0";
+  const version = state?.status.app_version ?? "1.0.0";
   const platformLabel = state ? PLATFORM_LABELS[state.status.platform] : "…";
 
   const gameStatusLabel = !state

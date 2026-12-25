@@ -8,7 +8,7 @@ info:
   description: "Mod manager for Stardew Valley"
   copyright: "© 2026, Starpatch"
   comments: "Starpatch"
-  version: "0.1.0"
+  version: "1.0.0"
 
 # What `wails3 dev` does: build, start Vite, and start the app. When a Go file
 # changes it builds and starts the app again. Vite looks after the frontend.
